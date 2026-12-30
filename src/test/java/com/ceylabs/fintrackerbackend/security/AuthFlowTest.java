@@ -1,7 +1,7 @@
 package com.ceylabs.fintrackerbackend.security;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,11 +91,11 @@ class AuthFlowTest {
 
     @Test
     void refreshTokenRotatesRepeatedlyWithinTheSameSecond() throws Exception {
-        String token = session.get("refreshToken").asText();
+        String token = session.get("refreshToken").asString();
         for (int i = 0; i < 3; i++) {
             HttpResponse<String> response = refresh(token);
             assertEquals(200, response.statusCode());
-            String next = objectMapper.readTree(response.body()).get("refreshToken").asText();
+            String next = objectMapper.readTree(response.body()).get("refreshToken").asString();
             assertNotEquals(token, next);
             assertEquals(400, refresh(token).statusCode(), "old token must be revoked");
             token = next;
@@ -103,7 +103,7 @@ class AuthFlowTest {
     }
 
     private String accessToken() {
-        return session.get("accessToken").asText();
+        return session.get("accessToken").asString();
     }
 
     private HttpResponse<String> refresh(String token) throws Exception {
