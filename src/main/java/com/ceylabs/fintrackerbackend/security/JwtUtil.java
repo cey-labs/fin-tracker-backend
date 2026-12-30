@@ -24,26 +24,33 @@ public class JwtUtil {
 
     private static final Logger logger = LoggerFactory.getLogger(JwtUtil.class);
 
+    private static final int MIN_SECRET_BYTES = 32;
+
+    // Shipped as the default in earlier versions of this public repository, so anyone can sign tokens with it
+    private static final String PUBLISHED_DEFAULT_SECRET =
+            "YourSuperSecretKeyForJWTTokenGenerationMustBeAtLeast256BitsLongToWorkWithHS256Algorithm";
+
     @Value("${jwt.secret}")
     private String secret;
 
     @PostConstruct
     public void init() {
+        validateSecret();
         logger.info("=== JWT Configuration Initialized ===");
-        logSecretInfo();
         logger.info("Access Token Expiration: {} ms ({} min)", accessTokenExpiration, accessTokenExpiration / 60000);
         logger.info("Refresh Token Expiration: {} ms ({} days)", refreshTokenExpiration, refreshTokenExpiration / 86400000);
         logger.info("=====================================");
     }
 
-    private void logSecretInfo() {
-        if (secret != null) {
-            String maskedSecret = secret.length() > 20
-                ? secret.substring(0, 10) + "..." + secret.substring(secret.length() - 10)
-                : "***";
-            logger.info("JWT Secret loaded - Length: {}, Masked: {}", secret.length(), maskedSecret);
-        } else {
-            logger.error("JWT Secret is NULL!");
+    private void validateSecret() {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("JWT_SECRET is not set. Generate one with: openssl rand -base64 48");
+        }
+        if (secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException("JWT_SECRET must be at least " + MIN_SECRET_BYTES + " bytes long");
+        }
+        if (secret.equals(PUBLISHED_DEFAULT_SECRET)) {
+            throw new IllegalStateException("JWT_SECRET is the old default, which is public. Generate a new one with: openssl rand -base64 48");
         }
     }
 
@@ -86,7 +93,6 @@ public class JwtUtil {
             return claims;
         } catch (SignatureException e) {
             logger.error("SIGNATURE VERIFICATION FAILED! This means the JWT_SECRET used for validation is different from the one used for generation.");
-            logSecretInfo();
             throw e;
         }
     }
@@ -123,7 +129,6 @@ public class JwtUtil {
     public Boolean validateToken(String token, UserDetails userDetails) {
         try {
             logger.info("Validating token for user: {}", userDetails.getUsername());
-            logSecretInfo(); // Log the secret being used for validation
 
             final String username = extractUsername(token);
             boolean usernameMatches = username.equals(userDetails.getUsername());
@@ -141,7 +146,6 @@ public class JwtUtil {
             return usernameMatches && notExpired;
         } catch (Exception e) {
             logger.error("Error during token validation: {}", e.getMessage(), e);
-            logSecretInfo(); // Also log the secret when there's an error
             return false;
         }
     }

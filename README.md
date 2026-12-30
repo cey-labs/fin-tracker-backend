@@ -66,6 +66,7 @@ Set environment variables:
 ```bash
 export DB_USERNAME=your_mysql_username
 export DB_PASSWORD=your_mysql_password
+export JWT_SECRET=$(openssl rand -base64 48)  # Required; keep the same value across restarts and instances
 export APP_DEFAULT_CURRENCY=LKR  # Optional, defaults to LKR
 ```
 

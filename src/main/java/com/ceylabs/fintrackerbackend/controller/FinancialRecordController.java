@@ -58,9 +58,9 @@ public class FinancialRecordController {
         if (startDate != null && endDate != null) {
             records = financialRecordService.getRecordsByUserAndDateRange(userId, startDate, endDate);
         } else if (accountId != null) {
-            records = financialRecordService.getRecordsByAccount(accountId);
+            records = financialRecordService.getRecordsByAccount(userId, accountId);
         } else if (categoryId != null) {
-            records = financialRecordService.getRecordsByCategory(categoryId);
+            records = financialRecordService.getRecordsByCategory(userId, categoryId);
         } else if (recordType != null) {
             records = financialRecordService.getRecordsByType(userId, recordType);
         } else {
@@ -143,7 +143,7 @@ public class FinancialRecordController {
     public ResponseEntity<List<FinancialRecordResponse>> getRecordsByAccount(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long accountId) {
-        List<FinancialRecordResponse> records = financialRecordService.getRecordsByAccount(accountId);
+        List<FinancialRecordResponse> records = financialRecordService.getRecordsByAccount(userDetails.getId(), accountId);
         return ResponseEntity.ok(records);
     }
 

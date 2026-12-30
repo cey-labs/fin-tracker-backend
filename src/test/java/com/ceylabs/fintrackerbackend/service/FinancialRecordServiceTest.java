@@ -506,14 +506,14 @@ class FinancialRecordServiceTest {
     @DisplayName("getRecordsByAccount - Should return records for specific account")
     void getRecordsByAccount_ShouldReturnAccountRecords() {
         // Given
-        when(financialRecordRepository.findByAccountId(1L)).thenReturn(Arrays.asList(testRecord));
+        when(financialRecordRepository.findByUserIdAndAccountId(1L, 1L)).thenReturn(Arrays.asList(testRecord));
 
         // When
-        List<FinancialRecordResponse> result = financialRecordService.getRecordsByAccount(1L);
+        List<FinancialRecordResponse> result = financialRecordService.getRecordsByAccount(1L, 1L);
 
         // Then
         assertThat(result).hasSize(1);
-        verify(financialRecordRepository, times(1)).findByAccountId(1L);
+        verify(financialRecordRepository, times(1)).findByUserIdAndAccountId(1L, 1L);
     }
 
     // ==================== getRecordsByCategory() Tests ====================
@@ -522,14 +522,14 @@ class FinancialRecordServiceTest {
     @DisplayName("getRecordsByCategory - Should return records for specific category")
     void getRecordsByCategory_ShouldReturnCategoryRecords() {
         // Given
-        when(financialRecordRepository.findByCategoryId(1L)).thenReturn(Arrays.asList(testRecord));
+        when(financialRecordRepository.findByUserIdAndCategoryId(1L, 1L)).thenReturn(Arrays.asList(testRecord));
 
         // When
-        List<FinancialRecordResponse> result = financialRecordService.getRecordsByCategory(1L);
+        List<FinancialRecordResponse> result = financialRecordService.getRecordsByCategory(1L, 1L);
 
         // Then
         assertThat(result).hasSize(1);
-        verify(financialRecordRepository, times(1)).findByCategoryId(1L);
+        verify(financialRecordRepository, times(1)).findByUserIdAndCategoryId(1L, 1L);
     }
 
     // ==================== getRecordsByType() Tests ====================
