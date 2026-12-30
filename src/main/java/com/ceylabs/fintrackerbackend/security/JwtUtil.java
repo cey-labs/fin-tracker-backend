@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 
 @Component
@@ -104,6 +105,8 @@ public class JwtUtil {
 
     public String generateRefreshToken(String username) {
         Map<String, Object> claims = new HashMap<>();
+        // Unique ID: tokens issued within the same second would otherwise be identical
+        claims.put(Claims.ID, UUID.randomUUID().toString());
         return createToken(claims, username, refreshTokenExpiration);
     }
 
