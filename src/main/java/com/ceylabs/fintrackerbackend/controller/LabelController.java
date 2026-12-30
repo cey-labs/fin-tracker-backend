@@ -85,6 +85,7 @@ public class LabelController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
+        request.setUserId(userDetails.getId());
         LabelResponse response = labelService.updateLabel(id, request);
         return ResponseEntity.ok(response);
     }

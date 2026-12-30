@@ -89,6 +89,7 @@ public class CategoryController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
+        request.setUserId(userDetails.getId());
         CategoryResponse response = categoryService.updateCategory(id, request);
         return ResponseEntity.ok(response);
     }

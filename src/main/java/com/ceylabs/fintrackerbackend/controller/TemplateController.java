@@ -90,6 +90,7 @@ public class TemplateController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
+        request.setUserId(userDetails.getId());
         TemplateResponse response = templateService.updateTemplate(id, request);
         return ResponseEntity.ok(response);
     }

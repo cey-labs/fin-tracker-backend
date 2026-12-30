@@ -61,6 +61,11 @@ public class Category {
         this.id = id;
     }
 
+    /** System categories are shared; all others are private to their owner. */
+    public boolean isAccessibleBy(Long userId) {
+        return user == null || user.getId().equals(userId);
+    }
+
     public User getUser() {
         return user;
     }

@@ -9,7 +9,6 @@ import java.util.Set;
 
 public class TemplateCreateRequest {
 
-    @NotNull(message = "User ID is required")
     private Long userId;
 
     @NotBlank(message = "Template name is required")

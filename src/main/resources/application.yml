@@ -22,7 +22,7 @@ app:
     currency: ${APP_DEFAULT_CURRENCY:LKR}
 
 jwt:
-  secret: ${JWT_SECRET:YourSuperSecretKeyForJWTTokenGenerationMustBeAtLeast256BitsLongToWorkWithHS256Algorithm}
+  secret: ${JWT_SECRET:}  # required; startup fails without it
   access-token-expiration: 900000  # 15 minutes in milliseconds
   refresh-token-expiration: 604800000  # 7 days in milliseconds
 

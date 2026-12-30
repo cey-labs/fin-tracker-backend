@@ -21,3 +21,6 @@ spring:
 app:
   defaults:
     currency: LKR
+
+jwt:
+  secret: test-only-secret-that-is-never-used-outside-the-test-suite

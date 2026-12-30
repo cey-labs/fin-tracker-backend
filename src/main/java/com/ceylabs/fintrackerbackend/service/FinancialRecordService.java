@@ -79,6 +79,7 @@ public class FinancialRecordService {
         Category category = null;
         if (request.getCategoryId() != null) {
             category = categoryRepository.findById(request.getCategoryId())
+                    .filter(c -> c.isAccessibleBy(user.getId()))
                     .orElseThrow(() -> new IllegalStateException("Category with ID " + request.getCategoryId() + " does not exist"));
         }
 
@@ -87,6 +88,7 @@ public class FinancialRecordService {
         if (request.getLabelIds() != null && !request.getLabelIds().isEmpty()) {
             labels = request.getLabelIds().stream()
                     .map(labelId -> labelRepository.findById(labelId)
+                            .filter(l -> l.getUser().getId().equals(user.getId()))
                             .orElseThrow(() -> new IllegalStateException("Label with ID " + labelId + " does not exist")))
                     .collect(Collectors.toSet());
         }
@@ -126,6 +128,9 @@ public class FinancialRecordService {
         FinancialRecord record = financialRecordRepository.findById(recordId)
                 .orElseThrow(() -> new IllegalStateException("Financial record with ID " + recordId + " does not exist"));
 
+        // Anything linked to the record must belong to its owner
+        Long ownerId = record.getUser().getId();
+
         // Store old values for balance adjustment
         BigDecimal oldAmount = record.getAmount();
         RecordType oldRecordType = record.getRecordType();
@@ -147,12 +152,14 @@ public class FinancialRecordService {
         }
         if (request.getCategoryId() != null) {
             Category category = categoryRepository.findById(request.getCategoryId())
+                    .filter(c -> c.isAccessibleBy(ownerId))
                     .orElseThrow(() -> new IllegalStateException("Category with ID " + request.getCategoryId() + " does not exist"));
             record.setCategory(category);
         }
         if (request.getLabelIds() != null) {
             Set<Label> labels = request.getLabelIds().stream()
                     .map(labelId -> labelRepository.findById(labelId)
+                            .filter(l -> l.getUser().getId().equals(ownerId))
                             .orElseThrow(() -> new IllegalStateException("Label with ID " + labelId + " does not exist")))
                     .collect(Collectors.toSet());
             record.setLabels(labels);
@@ -177,6 +184,7 @@ public class FinancialRecordService {
         }
         if (request.getToAccountId() != null) {
             Account toAccount = accountRepository.findById(request.getToAccountId())
+                    .filter(a -> a.getUser().getId().equals(ownerId))
                     .orElseThrow(() -> new IllegalStateException("To account with ID " + request.getToAccountId() + " does not exist"));
             record.setToAccount(toAccount);
         }
@@ -225,15 +233,15 @@ public class FinancialRecordService {
     }
 
     // Get records by account
-    public List<FinancialRecordResponse> getRecordsByAccount(Long accountId) {
-        return financialRecordRepository.findByAccountId(accountId).stream()
+    public List<FinancialRecordResponse> getRecordsByAccount(Long userId, Long accountId) {
+        return financialRecordRepository.findByUserIdAndAccountId(userId, accountId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     // Get records by category
-    public List<FinancialRecordResponse> getRecordsByCategory(Long categoryId) {
-        return financialRecordRepository.findByCategoryId(categoryId).stream()
+    public List<FinancialRecordResponse> getRecordsByCategory(Long userId, Long categoryId) {
+        return financialRecordRepository.findByUserIdAndCategoryId(userId, categoryId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }

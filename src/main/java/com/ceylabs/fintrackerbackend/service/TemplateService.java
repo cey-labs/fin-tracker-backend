@@ -82,6 +82,7 @@ public class TemplateService {
         Category category = null;
         if (request.getCategoryId() != null) {
             category = categoryRepository.findById(request.getCategoryId())
+                    .filter(c -> c.isAccessibleBy(request.getUserId()))
                     .orElseThrow(() -> new IllegalStateException("Category with ID " + request.getCategoryId() + " does not exist"));
         }
 
@@ -90,6 +91,7 @@ public class TemplateService {
         if (request.getLabelIds() != null && !request.getLabelIds().isEmpty()) {
             labels = request.getLabelIds().stream()
                     .map(labelId -> labelRepository.findById(labelId)
+                            .filter(l -> l.getUser().getId().equals(request.getUserId()))
                             .orElseThrow(() -> new IllegalStateException("Label with ID " + labelId + " does not exist")))
                     .collect(Collectors.toSet());
         }
@@ -135,6 +137,7 @@ public class TemplateService {
         Account account = null;
         if (request.getAccountId() != null) {
             account = accountRepository.findById(request.getAccountId())
+                    .filter(a -> a.getUser().getId().equals(request.getUserId()))
                     .orElseThrow(() -> new IllegalStateException("Account with ID " + request.getAccountId() + " does not exist"));
         }
 
@@ -145,6 +148,7 @@ public class TemplateService {
                 throw new IllegalStateException("To account is required for transfer templates");
             }
             toAccount = accountRepository.findById(request.getToAccountId())
+                    .filter(a -> a.getUser().getId().equals(request.getUserId()))
                     .orElseThrow(() -> new IllegalStateException("To account with ID " + request.getToAccountId() + " does not exist"));
         }
 
@@ -152,6 +156,7 @@ public class TemplateService {
         Category category = null;
         if (request.getCategoryId() != null) {
             category = categoryRepository.findById(request.getCategoryId())
+                    .filter(c -> c.isAccessibleBy(request.getUserId()))
                     .orElseThrow(() -> new IllegalStateException("Category with ID " + request.getCategoryId() + " does not exist"));
         }
 
@@ -160,6 +165,7 @@ public class TemplateService {
         if (request.getLabelIds() != null && !request.getLabelIds().isEmpty()) {
             labels = request.getLabelIds().stream()
                     .map(labelId -> labelRepository.findById(labelId)
+                            .filter(l -> l.getUser().getId().equals(request.getUserId()))
                             .orElseThrow(() -> new IllegalStateException("Label with ID " + labelId + " does not exist")))
                     .collect(Collectors.toSet());
         }
