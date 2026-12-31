@@ -141,6 +141,12 @@ public class FinancialRecordService {
         updateAccountBalances(record, oldFromAccount, oldToAccount, false);
 
         // Update fields if provided
+        if (request.getAccountId() != null) {
+            Account account = accountRepository.findById(request.getAccountId())
+                    .filter(a -> a.getUser().getId().equals(ownerId))
+                    .orElseThrow(() -> new IllegalStateException("Account with ID " + request.getAccountId() + " does not exist"));
+            record.setAccount(account);
+        }
         if (request.getAmount() != null) {
             record.setAmount(request.getAmount());
         }
@@ -190,6 +196,12 @@ public class FinancialRecordService {
         }
         if (request.getCanCreateTemplate() != null) {
             record.setCanCreateTemplate(request.getCanCreateTemplate());
+        }
+
+        clearFieldsOfPreviousType(record, oldRecordType, request);
+        if (record.getRecordType() == RecordType.TRANSFER && record.getToAccount() != null
+                && record.getAccount().getId().equals(record.getToAccount().getId())) {
+            throw new IllegalStateException("Cannot transfer to the same account");
         }
 
         // Apply new balance changes
@@ -251,6 +263,24 @@ public class FinancialRecordService {
         return financialRecordRepository.findByUserIdAndRecordType(userId, recordType).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    // Helper method: When the record type changes, drop values that only applied to the old type
+    private void clearFieldsOfPreviousType(FinancialRecord record, RecordType oldRecordType,
+                                           FinancialRecordUpdateRequest request) {
+        if (record.getRecordType() != RecordType.TRANSFER) {
+            record.setToAccount(null);
+        } else if (oldRecordType != RecordType.TRANSFER) {
+            if (request.getCategoryId() == null) {
+                record.setCategory(null);
+            }
+            if (request.getPayer() == null) {
+                record.setPayer(null);
+            }
+            if (request.getPaymentType() == null) {
+                record.setPaymentType(null);
+            }
+        }
     }
 
     // Helper method: Update account balances based on record type

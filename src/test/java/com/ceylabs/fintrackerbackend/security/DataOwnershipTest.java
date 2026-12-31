@@ -93,6 +93,16 @@ class DataOwnershipTest {
     }
 
     @Test
+    void recordCannotBeMovedToAnotherUsersAccount() throws Exception {
+        long id = create(attacker, "/api/records", record(attackerAccount, Map.of()));
+
+        call(PUT, "/api/records/" + id, attacker, Map.of("accountId", victimAccount, "recordType", "INCOME"), 400);
+
+        assertEquals(980, balance(victim, victimAccount));
+        assertEquals(990, balance(attacker, attackerAccount), "rejected update must not change balances");
+    }
+
+    @Test
     void recordsCannotUseAnotherUsersCategoryOrLabel() throws Exception {
         long id = create(attacker, "/api/records", record(attackerAccount, Map.of()));
         for (Map<String, Object> link : foreignLinks()) {
