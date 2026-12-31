@@ -209,6 +209,11 @@ The test suite includes comprehensive unit tests for all service layer classes:
 
 Tests use H2 in-memory database for isolation and speed.
 
+### Automated checks
+GitHub Actions runs all tests on every pull request and on `master`. It also runs the HTTP tests on MySQL with the real migrations, because the normal tests use H2 and skip them.
+
+The browser tests are in the frontend repository.
+
 ## Project Structure
 
 ```
