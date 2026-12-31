@@ -119,7 +119,8 @@ public class AuthService {
     @Transactional
     public AuthResponse refreshToken(String refreshTokenString) {
         // Find refresh token
-        RefreshToken refreshToken = refreshTokenRepository.findByTokenAndRevokedFalse(refreshTokenString)
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(refreshTokenString)
+                .filter(RefreshToken::isUsable)
                 .orElseThrow(() -> new IllegalStateException("Invalid refresh token"));
 
         // Check if expired
@@ -137,8 +138,8 @@ public class AuthService {
         // Generate new refresh token
         String newRefreshTokenString = jwtUtil.generateRefreshToken(user.getEmail());
 
-        // Revoke old refresh token
-        refreshToken.setRevoked(true);
+        // Revoke old refresh token, after a short grace period
+        refreshToken.rotate();
         refreshTokenRepository.save(refreshToken);
 
         // Save new refresh token
@@ -164,6 +165,7 @@ public class AuthService {
                 .ifPresent(token -> {
                     token.setRevoked(true);
                     refreshTokenRepository.save(token);
+                    refreshTokenRepository.endGracePeriods(token.getUser());
                 });
     }
 

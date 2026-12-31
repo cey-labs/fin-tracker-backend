@@ -1,5 +1,7 @@
 package com.ceylabs.fintrackerbackend.security;
 
+import com.ceylabs.fintrackerbackend.model.RefreshToken;
+import com.ceylabs.fintrackerbackend.repository.RefreshTokenRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
@@ -17,6 +19,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
@@ -39,6 +42,9 @@ class AuthFlowTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
 
     private final HttpClient http = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build();
 
@@ -111,11 +117,46 @@ class AuthFlowTest {
         for (int i = 0; i < 3; i++) {
             HttpResponse<String> response = refresh(token);
             assertEquals(200, response.statusCode());
-            String next = objectMapper.readTree(response.body()).get("refreshToken").asString();
+            String next = refreshTokenIn(response);
             assertNotEquals(token, next);
-            assertEquals(400, refresh(token).statusCode(), "old token must be revoked");
             token = next;
         }
+    }
+
+    @Test
+    void replacedTokenWorksOnlyDuringTheGracePeriod() throws Exception {
+        String token = session.get("refreshToken").asString();
+        assertEquals(200, refresh(token).statusCode());
+        Instant rotatedAt = stored(token).getRotatedAt();
+
+        HttpResponse<String> repeated = refresh(token);
+        assertEquals(200, repeated.statusCode(), "the browser may never have received the new token");
+        assertEquals(200, refresh(refreshTokenIn(repeated)).statusCode());
+        assertEquals(rotatedAt, stored(token).getRotatedAt(), "reuse must not extend the grace period");
+
+        RefreshToken aged = stored(token);
+        aged.setRotatedAt(Instant.now().minus(RefreshToken.ROTATION_GRACE_PERIOD));
+        refreshTokenRepository.save(aged);
+        assertEquals(400, refresh(token).statusCode());
+    }
+
+    @Test
+    void logoutAlsoStopsReplacedTokensStillInTheirGracePeriod() throws Exception {
+        String replaced = session.get("refreshToken").asString();
+        String current = refreshTokenIn(refresh(replaced));
+
+        assertEquals(200, post("/api/auth/logout", null, "{\"refreshToken\":\"%s\"}".formatted(current)).statusCode());
+
+        assertEquals(400, refresh(current).statusCode());
+        assertEquals(400, refresh(replaced).statusCode());
+    }
+
+    private RefreshToken stored(String token) {
+        return refreshTokenRepository.findByToken(token).orElseThrow();
+    }
+
+    private String refreshTokenIn(HttpResponse<String> response) {
+        return objectMapper.readTree(response.body()).get("refreshToken").asString();
     }
 
     private String accessToken() {
