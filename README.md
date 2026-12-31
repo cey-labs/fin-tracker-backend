@@ -29,7 +29,7 @@ A comprehensive personal finance management REST API built with Spring Boot. Thi
 
 ## Technologies
 
-- **Framework:** Spring Boot 3.2.0
+- **Framework:** Spring Boot 4.2.1
 - **Language:** Java 21
 - **Build Tool:** Maven with Maven Wrapper
 - **Database:**

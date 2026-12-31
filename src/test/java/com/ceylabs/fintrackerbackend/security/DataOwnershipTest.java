@@ -3,12 +3,12 @@ package com.ceylabs.fintrackerbackend.security;
 import com.ceylabs.fintrackerbackend.enums.CategoryType;
 import com.ceylabs.fintrackerbackend.model.Category;
 import com.ceylabs.fintrackerbackend.repository.CategoryRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -150,7 +150,7 @@ class DataOwnershipTest {
 
     private String register() throws Exception {
         return call(POST, "/api/auth/register", null, Map.of("name", "Test", "email", UUID.randomUUID() + "@example.com",
-                "password", "Passw0rd!x", "dateOfBirth", "1990-01-01"), 200).get("accessToken").asText();
+                "password", "Passw0rd!x", "dateOfBirth", "1990-01-01"), 200).get("accessToken").asString();
     }
 
     private long createAccount(String token, String name) throws Exception {
