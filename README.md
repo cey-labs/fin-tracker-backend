@@ -91,6 +91,12 @@ spring:
 ./mvnw spring-boot:run
 ```
 
+Logging is quiet by default. For SQL and debug logs during local development, use the `dev` profile:
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+These logs include personal data, so don't use this profile in production.
+
 ### Using packaged JAR
 ```bash
 ./mvnw package
@@ -291,6 +297,13 @@ spring:
 app:
   default-currency: ${APP_DEFAULT_CURRENCY:LKR}
 ```
+
+### Login Limits
+
+Failed logins are limited to 10 per email and client address, and 100 per client address, every 15 minutes. After that, logins return 429 with a `Retry-After` header. Change this with `app.login-limit.*` in `application.yml`.
+
+- **Behind a reverse proxy or load balancer:** set `SERVER_FORWARD_HEADERS_STRATEGY=native`. Otherwise every user appears to come from the proxy's address and shares one limit. The proxy must set or append to `X-Forwarded-For`, not pass the client's version through unchanged.
+- **With several instances:** each one counts separately, because counts are kept in memory.
 
 ## Error Handling
 

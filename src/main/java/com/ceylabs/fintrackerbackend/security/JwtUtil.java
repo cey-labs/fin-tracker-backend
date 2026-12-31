@@ -92,7 +92,7 @@ public class JwtUtil {
             logger.debug("Claims extracted successfully - Subject: {}", claims.getSubject());
             return claims;
         } catch (SignatureException e) {
-            logger.error("SIGNATURE VERIFICATION FAILED! This means the JWT_SECRET used for validation is different from the one used for generation.");
+            logger.warn("SIGNATURE VERIFICATION FAILED! This means the JWT_SECRET used for validation is different from the one used for generation.");
             throw e;
         }
     }
@@ -102,10 +102,10 @@ public class JwtUtil {
     }
 
     public String generateAccessToken(UserDetails userDetails) {
-        logger.info("Generating access token for user: {}", userDetails.getUsername());
+        logger.debug("Generating access token for user: {}", userDetails.getUsername());
         Map<String, Object> claims = new HashMap<>();
         String token = createToken(claims, userDetails.getUsername(), accessTokenExpiration);
-        logger.info("Access token generated successfully");
+        logger.debug("Access token generated successfully");
         return token;
     }
 
@@ -128,19 +128,19 @@ public class JwtUtil {
 
     public Boolean validateToken(String token, UserDetails userDetails) {
         try {
-            logger.info("Validating token for user: {}", userDetails.getUsername());
+            logger.debug("Validating token for user: {}", userDetails.getUsername());
 
             final String username = extractUsername(token);
             boolean usernameMatches = username.equals(userDetails.getUsername());
             boolean notExpired = !isTokenExpired(token);
 
-            logger.info("Token validation - Username matches: {}, Not expired: {}", usernameMatches, notExpired);
+            logger.debug("Token validation - Username matches: {}, Not expired: {}", usernameMatches, notExpired);
 
             if (!usernameMatches) {
                 logger.warn("Token username '{}' does not match user details username '{}'", username, userDetails.getUsername());
             }
             if (isTokenExpired(token)) {
-                logger.warn("Token has expired for user: {}", username);
+                logger.debug("Token has expired for user: {}", username);
             }
 
             return usernameMatches && notExpired;
@@ -154,7 +154,7 @@ public class JwtUtil {
         try {
             extractAllClaims(token);
             boolean notExpired = !isTokenExpired(token);
-            logger.info("Token validation (simple) - Not expired: {}", notExpired);
+            logger.debug("Token validation (simple) - Not expired: {}", notExpired);
             return notExpired;
         } catch (Exception e) {
             logger.error("Error during token validation: {}", e.getMessage(), e);

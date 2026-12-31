@@ -10,6 +10,7 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -50,10 +51,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 logger.debug("Successfully extracted username: {}", username);
             } catch (Exception e) {
                 // Invalid token - continue without authentication
-                logger.error("Failed to extract username from JWT: {}", e.getMessage(), e);
+                logger.debug("Failed to extract username from JWT: {}", e.getMessage());
             }
         } else {
-            logger.warn("No Authorization header or invalid format for request: {}", requestPath);
+            logger.debug("No Authorization header or invalid format for request: {}", requestPath);
         }
 
         // Validate token and set authentication
@@ -73,8 +74,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                     logger.debug("Authentication set successfully for user: {}", username);
                 } else {
-                    logger.error("JWT token validation failed for user: {}", username);
+                    logger.debug("JWT token validation failed for user: {}", username);
                 }
+            } catch (UsernameNotFoundException e) {
+                // The account was deleted or changed its email after the token was issued
+                logger.debug("No user for token: {}", e.getMessage());
             } catch (Exception e) {
                 logger.error("Error during authentication processing: {}", e.getMessage(), e);
             }
