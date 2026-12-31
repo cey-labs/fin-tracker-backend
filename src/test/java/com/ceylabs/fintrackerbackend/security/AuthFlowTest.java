@@ -22,6 +22,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Runs against a real server because error dispatches are not exercised by MockMvc. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -81,6 +82,21 @@ class AuthFlowTest {
     void wrongPasswordReturns401() throws Exception {
         assertEquals(401, post("/api/auth/login", null, """
                 {"email":"%s","password":"wrong-password"}""".formatted(email)).statusCode());
+    }
+
+    @Test
+    void repeatedWrongPasswordsAreBlockedEvenIfTheNextOneIsRight() throws Exception {
+        String login = """
+                {"email":"%s","password":"%s"}""";
+        for (int i = 0; i < 10; i++) {
+            assertEquals(401, post("/api/auth/login", null, login.formatted(email, "wrong-password")).statusCode());
+        }
+
+        HttpResponse<String> blocked = post("/api/auth/login", null, login.formatted(email, "Passw0rd!x"));
+
+        assertEquals(429, blocked.statusCode());
+        assertTrue(blocked.headers().firstValueAsLong("Retry-After").orElse(0) > 0);
+        assertEquals(200, get("/api/accounts", accessToken()).statusCode(), "existing sessions keep working");
     }
 
     @Test

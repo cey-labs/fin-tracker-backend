@@ -4,7 +4,9 @@ import com.ceylabs.fintrackerbackend.dto.AuthResponse;
 import com.ceylabs.fintrackerbackend.dto.LoginRequest;
 import com.ceylabs.fintrackerbackend.dto.RefreshTokenRequest;
 import com.ceylabs.fintrackerbackend.dto.RegisterRequest;
+import com.ceylabs.fintrackerbackend.security.LoginRateLimiter;
 import com.ceylabs.fintrackerbackend.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,9 +26,11 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final LoginRateLimiter loginRateLimiter;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, LoginRateLimiter loginRateLimiter) {
         this.authService = authService;
+        this.loginRateLimiter = loginRateLimiter;
     }
 
     /**
@@ -42,14 +46,17 @@ public class AuthController {
     }
 
     /**
-     * Login with email and password
+     * Login with email and password. Returns 429 after too many failed attempts.
      *
      * @param request Login credentials (email, password)
      * @return JWT tokens and user information
      */
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        String clientAddress = httpRequest.getRemoteAddr();
+        loginRateLimiter.attempt(request.getEmail(), clientAddress);
         AuthResponse response = authService.login(request);
+        loginRateLimiter.succeeded(request.getEmail(), clientAddress);
         return ResponseEntity.ok(response);
     }
 
