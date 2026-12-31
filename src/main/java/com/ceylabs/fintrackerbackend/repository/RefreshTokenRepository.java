@@ -14,9 +14,12 @@ import java.util.Optional;
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
     Optional<RefreshToken> findByToken(String token);
 
-    Optional<RefreshToken> findByTokenAndRevokedFalse(String token);
-
     void deleteByUser(User user);
+
+    /** Stops all of the user's replaced tokens from working, even within their grace period. */
+    @Modifying
+    @Query("UPDATE RefreshToken rt SET rt.rotatedAt = null WHERE rt.user = :user AND rt.rotatedAt IS NOT NULL")
+    void endGracePeriods(User user);
 
     @Modifying
     @Query("DELETE FROM RefreshToken rt WHERE rt.expiryDate < :now OR rt.revoked = true")

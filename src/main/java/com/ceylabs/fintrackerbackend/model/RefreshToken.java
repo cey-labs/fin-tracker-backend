@@ -1,11 +1,19 @@
 package com.ceylabs.fintrackerbackend.model;
 
 import jakarta.persistence.*;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "refresh_token")
 public class RefreshToken {
+    /**
+     * How long a replaced token keeps working. If the page is reloaded during a refresh, the browser
+     * never receives the new token and has to use the old one again.
+     */
+    public static final Duration ROTATION_GRACE_PERIOD = Duration.ofSeconds(30);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,6 +33,9 @@ public class RefreshToken {
 
     @Column(nullable = false)
     private boolean revoked = false;
+
+    /** When this token was replaced by a new one. Null if it was not, or if the user logged out. */
+    private Instant rotatedAt;
 
     public RefreshToken() {
     }
@@ -81,6 +92,26 @@ public class RefreshToken {
 
     public void setRevoked(boolean revoked) {
         this.revoked = revoked;
+    }
+
+    public Instant getRotatedAt() {
+        return rotatedAt;
+    }
+
+    public void setRotatedAt(Instant rotatedAt) {
+        this.rotatedAt = rotatedAt;
+    }
+
+    /** Revokes the token after issuing a new one. Using it again does not extend the grace period. */
+    public void rotate() {
+        if (!revoked) {
+            revoked = true;
+            rotatedAt = Instant.now();
+        }
+    }
+
+    public boolean isUsable() {
+        return !revoked || (rotatedAt != null && Instant.now().isBefore(rotatedAt.plus(ROTATION_GRACE_PERIOD)));
     }
 
     public boolean isExpired() {
