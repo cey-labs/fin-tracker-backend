@@ -170,7 +170,7 @@ public class FinancialRecordService {
         if (request.getPayer() != null) {
             record.setPayer(request.getPayer());
         }
-        if (request.getPaymentType() != null) {
+        if (request.isPaymentTypeProvided()) {
             record.setPaymentType(request.getPaymentType());
         }
         if (request.getPaymentStatus() != null) {

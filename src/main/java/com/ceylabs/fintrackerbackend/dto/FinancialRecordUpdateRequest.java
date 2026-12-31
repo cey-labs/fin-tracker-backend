@@ -3,6 +3,7 @@ package com.ceylabs.fintrackerbackend.dto;
 import com.ceylabs.fintrackerbackend.enums.PaymentStatus;
 import com.ceylabs.fintrackerbackend.enums.PaymentType;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
@@ -30,7 +31,9 @@ public class FinancialRecordUpdateRequest {
     @Size(max = 100, message = "Payer must not exceed 100 characters")
     private String payer;
 
-    private PaymentType paymentType;
+    private PaymentType paymentType; // Set to null to remove; leave out to keep the current value
+
+    private boolean paymentTypeProvided;
 
     private PaymentStatus paymentStatus;
 
@@ -109,6 +112,13 @@ public class FinancialRecordUpdateRequest {
 
     public void setPaymentType(PaymentType paymentType) {
         this.paymentType = paymentType;
+        this.paymentTypeProvided = true;
+    }
+
+    /** True if the request contained a payment type, including an explicit null. */
+    @JsonIgnore
+    public boolean isPaymentTypeProvided() {
+        return paymentTypeProvided;
     }
 
     public PaymentStatus getPaymentStatus() {

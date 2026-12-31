@@ -141,7 +141,7 @@ Migration files are located in `src/main/resources/db/migration/`
 - `POST /api/records` - Create financial record
 - `GET /api/records` - Get records (supports filtering by userId, accountId, categoryId, recordType, date range)
 - `GET /api/records/{id}` - Get record by ID
-- `PUT /api/records/{id}` - Update record
+- `PUT /api/records/{id}` - Update record. Fields left out keep their value; send `"paymentType": null` to clear the payment type
 - `DELETE /api/records/{id}` - Delete record
 - `GET /api/records/user/{userId}/account/{accountId}` - Get records by user and account
 - `GET /api/records/user/{userId}/range` - Get records by date range
