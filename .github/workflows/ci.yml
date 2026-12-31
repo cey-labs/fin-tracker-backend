@@ -63,4 +63,4 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - run: ./mvnw -B -ntp test -Dtest='AuthFlowTest,DataOwnershipTest'
+      - run: ./mvnw -B -ntp test -Dtest='AuthFlowTest,DataOwnershipTest,RecordUpdateTest'

@@ -13,6 +13,8 @@ import java.util.Set;
 
 public class FinancialRecordUpdateRequest {
 
+    private Long accountId;
+
     @DecimalMin(value = "0.01", message = "Amount must be greater than 0")
     private BigDecimal amount;
 
@@ -21,7 +23,7 @@ public class FinancialRecordUpdateRequest {
 
     private RecordType recordType;
 
-    private Long categoryId; // Set to null to remove category
+    private Long categoryId;
 
     private Set<Long> labelIds; // Set to empty to remove all labels
 
@@ -50,6 +52,14 @@ public class FinancialRecordUpdateRequest {
     public FinancialRecordUpdateRequest() {}
 
     // Getters and Setters
+    public Long getAccountId() {
+        return accountId;
+    }
+
+    public void setAccountId(Long accountId) {
+        this.accountId = accountId;
+    }
+
     public BigDecimal getAmount() {
         return amount;
     }
