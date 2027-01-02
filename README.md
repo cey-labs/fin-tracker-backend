@@ -141,7 +141,7 @@ Migration files are located in `src/main/resources/db/migration/`
 - `POST /api/records` - Create financial record
 - `GET /api/records` - Get records (supports filtering by userId, accountId, categoryId, recordType, date range)
 - `GET /api/records/page` - Get one page of records, newest first. Takes `page` (from 0), `size` (1–100, default 20), `accountId`, `categoryId`, `recordType`, `startDate` and `endDate`; all given filters apply together
-- `GET /api/records/summary` - Get income and expense totals, by category and by day. Requires `startDate` and `endDate`. Currencies are not converted
+- `GET /api/records/summary` - Get income and expense totals, by category and by day. Requires `startDate` and `endDate`. Leaves out accounts that are excluded from statistics. Currencies are not converted
 - `GET /api/records/{id}` - Get record by ID
 - `PUT /api/records/{id}` - Update record. Fields left out keep their value; send `"paymentType": null` to clear the payment type
 - `DELETE /api/records/{id}` - Delete record

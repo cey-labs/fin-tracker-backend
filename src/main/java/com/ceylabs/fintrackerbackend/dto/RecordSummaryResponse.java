@@ -4,7 +4,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Totals for a date range. Amounts are added up as they are, without converting currencies.
+ * Totals for a date range, without the accounts that are excluded from statistics.
+ * Amounts are added up as they are, without converting currencies.
  *
  * @param categories    income and expenses per category, largest first; records without a category are left out
  * @param dailyExpenses only the days that have expenses, in date order
