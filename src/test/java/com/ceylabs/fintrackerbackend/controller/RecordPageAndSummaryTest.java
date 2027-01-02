@@ -130,6 +130,24 @@ class RecordPageAndSummaryTest {
     }
 
     @Test
+    void summaryLeavesOutAccountsExcludedFromStatistics() throws Exception {
+        expense(savings, 10, "2026-01-15", "09:00:00");
+        expense(cash, 20, "2026-01-16", "09:00:00");
+        create(cash, 500, "INCOME", salary, "2026-01-16", "09:00:00");
+        call(HttpMethod.PUT, "/api/accounts/" + cash, "{\"excludeFromStatistics\":true}");
+
+        JsonNode summary = call(HttpMethod.GET, "/api/records/summary?" + JANUARY, "");
+
+        assertEquals(0, summary.get("incomeCount").asInt());
+        assertEquals(10, summary.get("totalExpense").asDouble());
+        assertEquals(1, summary.get("expenseCount").asInt());
+        assertEquals(1, summary.get("categories").size());
+        assertEquals(10, summary.get("categories").get(0).get("total").asDouble());
+        assertEquals(1, summary.get("dailyExpenses").size());
+        assertEquals(3, page(JANUARY).get("totalItems").asInt(), "The records themselves are still listed");
+    }
+
+    @Test
     void summaryWithoutRecordsIsZero() throws Exception {
         JsonNode summary = call(HttpMethod.GET, "/api/records/summary?" + JANUARY, "");
 
