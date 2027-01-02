@@ -22,9 +22,8 @@ public class FinancialRecordCreateRequest {
     @DecimalMin(value = "0.01", message = "Amount must be greater than 0")
     private BigDecimal amount;
 
-    @NotBlank(message = "Currency is required")
     @Size(min = 3, max = 3, message = "Currency must be 3-letter code")
-    private String currency;
+    private String currency; // Optional - always the currency of the account
 
     @NotNull(message = "Record type is required")
     private RecordType recordType;

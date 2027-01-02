@@ -81,6 +81,7 @@ public class FinancialRecordService {
             if (account.getId().equals(toAccount.getId())) {
                 throw new IllegalStateException("Cannot transfer to the same account");
             }
+            requireSameCurrency(account, toAccount);
         }
 
         // Validate category if provided
@@ -106,7 +107,7 @@ public class FinancialRecordService {
         record.setUser(user);
         record.setAccount(account);
         record.setAmount(request.getAmount());
-        record.setCurrency(request.getCurrency());
+        record.setCurrency(currencyOf(account, request.getCurrency()));
         record.setRecordType(request.getRecordType());
         record.setCategory(category);
         record.setLabels(labels);
@@ -158,9 +159,7 @@ public class FinancialRecordService {
         if (request.getAmount() != null) {
             record.setAmount(request.getAmount());
         }
-        if (request.getCurrency() != null) {
-            record.setCurrency(request.getCurrency());
-        }
+        record.setCurrency(currencyOf(record.getAccount(), request.getCurrency()));
         if (request.getRecordType() != null) {
             record.setRecordType(request.getRecordType());
         }
@@ -210,6 +209,9 @@ public class FinancialRecordService {
         if (record.getRecordType() == RecordType.TRANSFER && record.getToAccount() != null
                 && record.getAccount().getId().equals(record.getToAccount().getId())) {
             throw new IllegalStateException("Cannot transfer to the same account");
+        }
+        if (record.getRecordType() == RecordType.TRANSFER && record.getToAccount() != null) {
+            requireSameCurrency(record.getAccount(), record.getToAccount());
         }
 
         // Apply new balance changes
@@ -291,6 +293,23 @@ public class FinancialRecordService {
         return financialRecordRepository.findByUserIdAndRecordType(userId, recordType).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    // Helper method: A record changes the balance by its plain amount, so it must be in its account's currency
+    private String currencyOf(Account account, String requestedCurrency) {
+        if (requestedCurrency != null && !requestedCurrency.equalsIgnoreCase(account.getCurrency())) {
+            throw new IllegalStateException("Records of account '" + account.getName() + "' must be in "
+                    + account.getCurrency());
+        }
+        return account.getCurrency();
+    }
+
+    // Helper method: Transfers add the same amount that they subtract
+    private void requireSameCurrency(Account account, Account toAccount) {
+        if (!account.getCurrency().equalsIgnoreCase(toAccount.getCurrency())) {
+            throw new IllegalStateException("Cannot transfer between accounts with different currencies ("
+                    + account.getCurrency() + " and " + toAccount.getCurrency() + ")");
+        }
     }
 
     // Helper method: When the record type changes, drop values that only applied to the old type

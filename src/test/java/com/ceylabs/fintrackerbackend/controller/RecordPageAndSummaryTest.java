@@ -149,6 +149,7 @@ class RecordPageAndSummaryTest {
     @Test
     void summaryKeepsCurrenciesApart() throws Exception {
         expense(savings, 10, "2026-01-15", "09:00:00");
+        call(HttpMethod.PUT, "/api/accounts/" + cash, "{\"currency\":\"LKR\"}");
         expenseIn("LKR", 3000);
         expenseIn("lkr", 500);
 

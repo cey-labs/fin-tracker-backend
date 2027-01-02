@@ -9,6 +9,7 @@ import com.ceylabs.fintrackerbackend.enums.OverdraftBalanceType;
 import com.ceylabs.fintrackerbackend.model.Account;
 import com.ceylabs.fintrackerbackend.model.User;
 import com.ceylabs.fintrackerbackend.repository.AccountRepository;
+import com.ceylabs.fintrackerbackend.repository.FinancialRecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,9 @@ class AccountServiceTest {
 
     @Mock
     private AccountRepository accountRepository;
+
+    @Mock
+    private FinancialRecordRepository financialRecordRepository;
 
     @Mock
     private UserService userService;
