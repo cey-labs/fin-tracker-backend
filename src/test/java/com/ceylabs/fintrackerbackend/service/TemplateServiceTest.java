@@ -2,6 +2,8 @@ package com.ceylabs.fintrackerbackend.service;
 
 import com.ceylabs.fintrackerbackend.dto.*;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.*;
 import com.ceylabs.fintrackerbackend.repository.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -278,7 +280,7 @@ class TemplateServiceTest {
         when(templateRepository.countTemplateUsage(anyLong())).thenReturn(0L);
 
         // When
-        TemplateResponse result = templateService.updateTemplate(1L, createRequest);
+        TemplateResponse result = templateService.updateTemplate(1L, 1L, createRequest);
 
         // Then
         assertThat(testTemplate.getName()).isEqualTo("Updated Template");
@@ -292,8 +294,8 @@ class TemplateServiceTest {
         when(templateRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> templateService.updateTemplate(999L, createRequest))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> templateService.updateTemplate(1L, 999L, createRequest))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Template with ID 999 does not exist");
 
         verify(templateRepository, never()).save(any(Template.class));
@@ -303,14 +305,12 @@ class TemplateServiceTest {
     @DisplayName("updateTemplate - Should throw exception when template belongs to different user")
     void updateTemplate_WhenTemplateBelongsToDifferentUser_ShouldThrowException() {
         // Given
-        createRequest.setUserId(2L);
-
         when(templateRepository.findById(1L)).thenReturn(Optional.of(testTemplate));
 
         // When & Then
-        assertThatThrownBy(() -> templateService.updateTemplate(1L, createRequest))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Template does not belong to the specified user");
+        assertThatThrownBy(() -> templateService.updateTemplate(2L, 1L, createRequest))
+                .isInstanceOf(ItemAccessDeniedException.class)
+                .hasMessageContaining("You do not have access to template 1");
 
         verify(templateRepository, never()).save(any(Template.class));
     }
@@ -325,7 +325,7 @@ class TemplateServiceTest {
         doNothing().when(templateRepository).delete(testTemplate);
 
         // When
-        templateService.deleteTemplate(1L);
+        templateService.deleteTemplate(1L, 1L);
 
         // Then
         verify(templateRepository, times(1)).findById(1L);
@@ -339,8 +339,8 @@ class TemplateServiceTest {
         when(templateRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> templateService.deleteTemplate(999L))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> templateService.deleteTemplate(1L, 999L))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Template with ID 999 does not exist");
 
         verify(templateRepository, never()).delete(any(Template.class));
@@ -361,7 +361,7 @@ class TemplateServiceTest {
                 .thenReturn(expectedResponse);
 
         // When
-        FinancialRecordResponse result = templateService.createRecordFromTemplate(1L, null, null, null, null);
+        FinancialRecordResponse result = templateService.createRecordFromTemplate(1L, 1L, null, null, null, null);
 
         // Then
         assertThat(result).isNotNull();
@@ -381,7 +381,7 @@ class TemplateServiceTest {
 
         // When
         BigDecimal overrideAmount = BigDecimal.valueOf(2000.00);
-        templateService.createRecordFromTemplate(1L, overrideAmount, null, null, null);
+        templateService.createRecordFromTemplate(1L, 1L, overrideAmount, null, null, null);
 
         // Then
         verify(financialRecordService, times(1)).createRecord(argThat(request ->
@@ -401,7 +401,7 @@ class TemplateServiceTest {
                 .thenReturn(expectedResponse);
 
         // When
-        templateService.createRecordFromTemplate(1L, null, null, 2L, null);
+        templateService.createRecordFromTemplate(1L, 1L, null, null, 2L, null);
 
         // Then
         verify(financialRecordService, times(1)).createRecord(argThat(request ->
@@ -416,8 +416,8 @@ class TemplateServiceTest {
         when(templateRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> templateService.createRecordFromTemplate(999L, null, null, null, null))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> templateService.createRecordFromTemplate(1L, 999L, null, null, null, null))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Template with ID 999 does not exist");
 
         verify(financialRecordService, never()).createRecord(any());
@@ -432,7 +432,7 @@ class TemplateServiceTest {
         when(templateRepository.findById(1L)).thenReturn(Optional.of(testTemplate));
 
         // When & Then
-        assertThatThrownBy(() -> templateService.createRecordFromTemplate(1L, null, null, null, null))
+        assertThatThrownBy(() -> templateService.createRecordFromTemplate(1L, 1L, null, null, null, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Account must be specified either in template or as override");
 
@@ -448,11 +448,10 @@ class TemplateServiceTest {
         when(templateRepository.findById(1L)).thenReturn(Optional.of(testTemplate));
 
         // When
-        Optional<Template> result = templateService.getTemplateById(1L);
+        TemplateResponse result = templateService.getTemplateById(1L, 1L);
 
         // Then
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(1L);
+        assertThat(result.getId()).isEqualTo(1L);
         verify(templateRepository, times(1)).findById(1L);
     }
 
@@ -515,13 +514,31 @@ class TemplateServiceTest {
     @DisplayName("getTemplateUsageCount - Should return usage count")
     void getTemplateUsageCount_ShouldReturnCount() {
         // Given
+        when(templateRepository.findById(1L)).thenReturn(Optional.of(testTemplate));
         when(templateRepository.countTemplateUsage(1L)).thenReturn(5L);
 
         // When
-        Long result = templateService.getTemplateUsageCount(1L);
+        Long result = templateService.getTemplateUsageCount(1L, 1L);
 
         // Then
         assertThat(result).isEqualTo(5L);
         verify(templateRepository, times(1)).countTemplateUsage(1L);
+    }
+
+    // ==================== Ownership Tests ====================
+
+    @Test
+    @DisplayName("Should refuse template methods to a user who does not own the template")
+    void templateOfAnotherUser_ShouldBeRefused() {
+        when(templateRepository.findById(1L)).thenReturn(Optional.of(testTemplate));
+
+        assertThatThrownBy(() -> templateService.getTemplateById(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> templateService.deleteTemplate(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> templateService.getTemplateUsageCount(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> templateService.createRecordFromTemplate(2L, 1L, null, null, null, null)).isInstanceOf(ItemAccessDeniedException.class);
+
+        verify(templateRepository, never()).save(any(Template.class));
+        verify(templateRepository, never()).delete(any(Template.class));
+        verify(financialRecordService, never()).createRecord(any());
     }
 }

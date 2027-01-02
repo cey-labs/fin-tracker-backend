@@ -2,6 +2,8 @@ package com.ceylabs.fintrackerbackend.service;
 
 import com.ceylabs.fintrackerbackend.dto.LabelCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.LabelResponse;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.Label;
 import com.ceylabs.fintrackerbackend.model.User;
 import com.ceylabs.fintrackerbackend.repository.LabelRepository;
@@ -48,17 +50,11 @@ public class LabelService {
 
     // Update an existing label
     @Transactional
-    public LabelResponse updateLabel(Long labelId, LabelCreateRequest request) {
-        Label label = labelRepository.findById(labelId)
-                .orElseThrow(() -> new IllegalStateException("Label with ID " + labelId + " does not exist"));
-
-        // Validate label belongs to user
-        if (!label.getUser().getId().equals(request.getUserId())) {
-            throw new IllegalStateException("Label does not belong to the specified user");
-        }
+    public LabelResponse updateLabel(Long userId, Long labelId, LabelCreateRequest request) {
+        Label label = findOwnedLabel(userId, labelId);
 
         // Check for duplicate name (excluding current label)
-        Optional<Label> existingLabel = labelRepository.findByNameAndUserId(request.getName(), request.getUserId());
+        Optional<Label> existingLabel = labelRepository.findByNameAndUserId(request.getName(), userId);
         if (existingLabel.isPresent() && !existingLabel.get().getId().equals(labelId)) {
             throw new IllegalStateException("Label with name '" + request.getName() + "' already exists for this user");
         }
@@ -75,9 +71,8 @@ public class LabelService {
 
     // Delete a label
     @Transactional
-    public void deleteLabel(Long labelId) {
-        Label label = labelRepository.findById(labelId)
-                .orElseThrow(() -> new IllegalStateException("Label with ID " + labelId + " does not exist"));
+    public void deleteLabel(Long userId, Long labelId) {
+        Label label = findOwnedLabel(userId, labelId);
 
         // Note: The label will be removed from all associated financial records
         // This is handled by the ManyToMany relationship cascade settings
@@ -86,8 +81,19 @@ public class LabelService {
     }
 
     // Get label by ID
-    public Optional<Label> getLabelById(Long labelId) {
-        return labelRepository.findById(labelId);
+    @Transactional(readOnly = true)
+    public LabelResponse getLabelById(Long userId, Long labelId) {
+        return mapToResponse(findOwnedLabel(userId, labelId));
+    }
+
+    // Find a label that belongs to the user
+    private Label findOwnedLabel(Long userId, Long labelId) {
+        Label label = labelRepository.findById(labelId)
+                .orElseThrow(() -> new ItemNotFoundException("Label with ID " + labelId + " does not exist"));
+        if (!label.getUser().getId().equals(userId)) {
+            throw new ItemAccessDeniedException("You do not have access to label " + labelId);
+        }
+        return label;
     }
 
     // Get all labels by user

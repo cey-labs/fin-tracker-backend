@@ -7,6 +7,8 @@ import com.ceylabs.fintrackerbackend.dto.LabelResponse;
 import com.ceylabs.fintrackerbackend.dto.PageResponse;
 import com.ceylabs.fintrackerbackend.dto.RecordSummaryResponse;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.*;
 import com.ceylabs.fintrackerbackend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -133,12 +135,8 @@ public class FinancialRecordService {
 
     // Update an existing financial record
     @Transactional
-    public FinancialRecordResponse updateRecord(Long recordId, FinancialRecordUpdateRequest request) {
-        FinancialRecord record = financialRecordRepository.findById(recordId)
-                .orElseThrow(() -> new IllegalStateException("Financial record with ID " + recordId + " does not exist"));
-
-        // Anything linked to the record must belong to its owner
-        Long ownerId = record.getUser().getId();
+    public FinancialRecordResponse updateRecord(Long userId, Long recordId, FinancialRecordUpdateRequest request) {
+        FinancialRecord record = findOwnedRecord(userId, recordId);
 
         // Store old values for balance adjustment
         BigDecimal oldAmount = record.getAmount();
@@ -152,7 +150,7 @@ public class FinancialRecordService {
         // Update fields if provided
         if (request.getAccountId() != null) {
             Account account = accountRepository.findById(request.getAccountId())
-                    .filter(a -> a.getUser().getId().equals(ownerId))
+                    .filter(a -> a.getUser().getId().equals(userId))
                     .orElseThrow(() -> new IllegalStateException("Account with ID " + request.getAccountId() + " does not exist"));
             record.setAccount(account);
         }
@@ -165,14 +163,14 @@ public class FinancialRecordService {
         }
         if (request.getCategoryId() != null) {
             Category category = categoryRepository.findById(request.getCategoryId())
-                    .filter(c -> c.isAccessibleBy(ownerId))
+                    .filter(c -> c.isAccessibleBy(userId))
                     .orElseThrow(() -> new IllegalStateException("Category with ID " + request.getCategoryId() + " does not exist"));
             record.setCategory(category);
         }
         if (request.getLabelIds() != null) {
             Set<Label> labels = request.getLabelIds().stream()
                     .map(labelId -> labelRepository.findById(labelId)
-                            .filter(l -> l.getUser().getId().equals(ownerId))
+                            .filter(l -> l.getUser().getId().equals(userId))
                             .orElseThrow(() -> new IllegalStateException("Label with ID " + labelId + " does not exist")))
                     .collect(Collectors.toSet());
             record.setLabels(labels);
@@ -197,7 +195,7 @@ public class FinancialRecordService {
         }
         if (request.getToAccountId() != null) {
             Account toAccount = accountRepository.findById(request.getToAccountId())
-                    .filter(a -> a.getUser().getId().equals(ownerId))
+                    .filter(a -> a.getUser().getId().equals(userId))
                     .orElseThrow(() -> new IllegalStateException("To account with ID " + request.getToAccountId() + " does not exist"));
             record.setToAccount(toAccount);
         }
@@ -225,9 +223,8 @@ public class FinancialRecordService {
 
     // Delete a financial record and rollback balance changes
     @Transactional
-    public void deleteRecord(Long recordId) {
-        FinancialRecord record = financialRecordRepository.findById(recordId)
-                .orElseThrow(() -> new IllegalStateException("Financial record with ID " + recordId + " does not exist"));
+    public void deleteRecord(Long userId, Long recordId) {
+        FinancialRecord record = findOwnedRecord(userId, recordId);
 
         // Rollback balance changes
         updateAccountBalances(record, record.getAccount(), record.getToAccount(), false);
@@ -236,8 +233,19 @@ public class FinancialRecordService {
     }
 
     // Get record by ID
-    public Optional<FinancialRecord> getRecordById(Long recordId) {
-        return financialRecordRepository.findById(recordId);
+    @Transactional(readOnly = true)
+    public FinancialRecordResponse getRecordById(Long userId, Long recordId) {
+        return mapToResponse(findOwnedRecord(userId, recordId));
+    }
+
+    // Find a record that belongs to the user
+    private FinancialRecord findOwnedRecord(Long userId, Long recordId) {
+        FinancialRecord record = financialRecordRepository.findById(recordId)
+                .orElseThrow(() -> new ItemNotFoundException("Financial record with ID " + recordId + " does not exist"));
+        if (!record.getUser().getId().equals(userId)) {
+            throw new ItemAccessDeniedException("You do not have access to record " + recordId);
+        }
+        return record;
     }
 
     // Get one page of a user's records, newest first. Filters that are null are ignored, and so is a blank search.

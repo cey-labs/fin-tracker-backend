@@ -4,6 +4,8 @@ import com.ceylabs.fintrackerbackend.dto.FinancialRecordCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.FinancialRecordResponse;
 import com.ceylabs.fintrackerbackend.dto.FinancialRecordUpdateRequest;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.*;
 import com.ceylabs.fintrackerbackend.repository.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -301,7 +303,7 @@ class FinancialRecordServiceTest {
         when(financialRecordRepository.save(any(FinancialRecord.class))).thenReturn(testRecord);
 
         // When
-        FinancialRecordResponse result = financialRecordService.updateRecord(1L, updateRequest);
+        FinancialRecordResponse result = financialRecordService.updateRecord(1L, 1L, updateRequest);
 
         // Then
         // Balance should be: 900 + 100 (rollback) - 150 (new expense) = 850
@@ -323,7 +325,7 @@ class FinancialRecordServiceTest {
         when(financialRecordRepository.save(any(FinancialRecord.class))).thenReturn(testRecord);
 
         // When
-        financialRecordService.updateRecord(1L, updateRequest);
+        financialRecordService.updateRecord(1L, 1L, updateRequest);
 
         // Then
         assertThat(testRecord.getAmount()).isEqualByComparingTo(BigDecimal.valueOf(200.00));
@@ -339,8 +341,8 @@ class FinancialRecordServiceTest {
         when(financialRecordRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> financialRecordService.updateRecord(999L, updateRequest))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> financialRecordService.updateRecord(1L, 999L, updateRequest))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Financial record with ID 999 does not exist");
 
         verify(financialRecordRepository, never()).save(any(FinancialRecord.class));
@@ -361,7 +363,7 @@ class FinancialRecordServiceTest {
         doNothing().when(financialRecordRepository).delete(testRecord);
 
         // When
-        financialRecordService.deleteRecord(1L);
+        financialRecordService.deleteRecord(1L, 1L);
 
         // Then
         // Balance should be restored: 900 + 100 = 1000
@@ -383,7 +385,7 @@ class FinancialRecordServiceTest {
         doNothing().when(financialRecordRepository).delete(testRecord);
 
         // When
-        financialRecordService.deleteRecord(1L);
+        financialRecordService.deleteRecord(1L, 1L);
 
         // Then
         // Balance should be restored: 1200 - 200 = 1000
@@ -408,7 +410,7 @@ class FinancialRecordServiceTest {
         doNothing().when(financialRecordRepository).delete(testRecord);
 
         // When
-        financialRecordService.deleteRecord(1L);
+        financialRecordService.deleteRecord(1L, 1L);
 
         // Then
         // From account: 900 + 100 = 1000
@@ -426,8 +428,8 @@ class FinancialRecordServiceTest {
         when(financialRecordRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> financialRecordService.deleteRecord(999L))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> financialRecordService.deleteRecord(1L, 999L))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Financial record with ID 999 does not exist");
 
         verify(financialRecordRepository, never()).delete(any(FinancialRecord.class));
@@ -442,25 +444,21 @@ class FinancialRecordServiceTest {
         when(financialRecordRepository.findById(1L)).thenReturn(Optional.of(testRecord));
 
         // When
-        Optional<FinancialRecord> result = financialRecordService.getRecordById(1L);
+        FinancialRecordResponse result = financialRecordService.getRecordById(1L, 1L);
 
         // Then
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(1L);
+        assertThat(result.getId()).isEqualTo(1L);
         verify(financialRecordRepository, times(1)).findById(1L);
     }
 
     @Test
-    @DisplayName("getRecordById - Should return empty when record does not exist")
-    void getRecordById_WhenRecordDoesNotExist_ShouldReturnEmpty() {
+    @DisplayName("getRecordById - Should throw exception when record does not exist")
+    void getRecordById_WhenRecordDoesNotExist_ShouldThrowException() {
         // Given
         when(financialRecordRepository.findById(999L)).thenReturn(Optional.empty());
 
-        // When
-        Optional<FinancialRecord> result = financialRecordService.getRecordById(999L);
-
-        // Then
-        assertThat(result).isEmpty();
+        // When & Then
+        assertThatThrownBy(() -> financialRecordService.getRecordById(1L, 999L)).isInstanceOf(ItemNotFoundException.class);
         verify(financialRecordRepository, times(1)).findById(999L);
     }
 
@@ -582,5 +580,21 @@ class FinancialRecordServiceTest {
         assertThat(result).isNotNull();
         assertThat(result.getToAccountId()).isEqualTo(toAccount.getId());
         assertThat(result.getToAccountName()).isEqualTo(toAccount.getName());
+    }
+
+    // ==================== Ownership Tests ====================
+
+    @Test
+    @DisplayName("Should refuse record methods to a user who does not own the record")
+    void recordOfAnotherUser_ShouldBeRefused() {
+        when(financialRecordRepository.findById(1L)).thenReturn(Optional.of(testRecord));
+
+        assertThatThrownBy(() -> financialRecordService.getRecordById(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> financialRecordService.updateRecord(2L, 1L, new FinancialRecordUpdateRequest())).isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> financialRecordService.deleteRecord(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+
+        verify(financialRecordRepository, never()).save(any(FinancialRecord.class));
+        verify(financialRecordRepository, never()).delete(any(FinancialRecord.class));
+        verify(accountRepository, never()).save(any(Account.class));
     }
 }

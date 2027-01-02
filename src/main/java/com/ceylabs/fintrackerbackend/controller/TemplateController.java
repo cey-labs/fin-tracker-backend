@@ -4,7 +4,6 @@ import com.ceylabs.fintrackerbackend.dto.FinancialRecordResponse;
 import com.ceylabs.fintrackerbackend.dto.TemplateCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.TemplateResponse;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
-import com.ceylabs.fintrackerbackend.model.Template;
 import com.ceylabs.fintrackerbackend.security.CustomUserDetails;
 import com.ceylabs.fintrackerbackend.service.TemplateService;
 import jakarta.validation.Valid;
@@ -18,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/templates")
@@ -51,69 +49,35 @@ public class TemplateController {
     }
 
     /**
-     * Get a specific template by ID (with ownership verification)
+     * Get a specific template by ID
      */
     @GetMapping("/{id}")
     public ResponseEntity<TemplateResponse> getTemplateById(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<Template> template = templateService.getTemplateById(id);
-
-        if (template.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!template.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        return ResponseEntity.ok(templateService.mapToResponse(template.get()));
+        return ResponseEntity.ok(templateService.getTemplateById(userDetails.getId(), id));
     }
 
     /**
-     * Update a template (with ownership verification)
+     * Update a template
      */
     @PutMapping("/{id}")
     public ResponseEntity<TemplateResponse> updateTemplate(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id,
             @Valid @RequestBody TemplateCreateRequest request) {
-        Optional<Template> template = templateService.getTemplateById(id);
-
-        if (template.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!template.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        request.setUserId(userDetails.getId());
-        TemplateResponse response = templateService.updateTemplate(id, request);
+        TemplateResponse response = templateService.updateTemplate(userDetails.getId(), id, request);
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Delete a template (with ownership verification)
+     * Delete a template
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteTemplate(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<Template> template = templateService.getTemplateById(id);
-
-        if (template.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!template.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        templateService.deleteTemplate(id);
+        templateService.deleteTemplate(userDetails.getId(), id);
         return ResponseEntity.noContent().build();
     }
 
@@ -141,29 +105,18 @@ public class TemplateController {
     }
 
     /**
-     * Get template usage count (with ownership verification)
+     * Get template usage count
      */
     @GetMapping("/{id}/usage-count")
     public ResponseEntity<Long> getTemplateUsageCount(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<Template> template = templateService.getTemplateById(id);
-
-        if (template.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!template.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        Long usageCount = templateService.getTemplateUsageCount(id);
+        Long usageCount = templateService.getTemplateUsageCount(userDetails.getId(), id);
         return ResponseEntity.ok(usageCount);
     }
 
     /**
-     * Create a financial record from a template (with ownership verification)
+     * Create a financial record from a template
      */
     @PostMapping("/{id}/use")
     public ResponseEntity<FinancialRecordResponse> createRecordFromTemplate(
@@ -173,19 +126,8 @@ public class TemplateController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate recordDate,
             @RequestParam(required = false) Long accountId,
             @RequestParam(required = false) Long toAccountId) {
-        Optional<Template> template = templateService.getTemplateById(id);
-
-        if (template.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!template.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
         FinancialRecordResponse response = templateService.createRecordFromTemplate(
-                id, amount, recordDate, accountId, toAccountId);
+                userDetails.getId(), id, amount, recordDate, accountId, toAccountId);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

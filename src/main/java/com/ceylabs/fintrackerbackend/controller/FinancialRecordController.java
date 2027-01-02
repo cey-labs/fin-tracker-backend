@@ -6,7 +6,6 @@ import com.ceylabs.fintrackerbackend.dto.FinancialRecordUpdateRequest;
 import com.ceylabs.fintrackerbackend.dto.PageResponse;
 import com.ceylabs.fintrackerbackend.dto.RecordSummaryResponse;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
-import com.ceylabs.fintrackerbackend.model.FinancialRecord;
 import com.ceylabs.fintrackerbackend.security.CustomUserDetails;
 import com.ceylabs.fintrackerbackend.service.FinancialRecordService;
 import jakarta.validation.Valid;
@@ -21,7 +20,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/records")
@@ -104,68 +102,35 @@ public class FinancialRecordController {
     }
 
     /**
-     * Get a specific record by ID (with ownership verification)
+     * Get a specific record by ID
      */
     @GetMapping("/{id}")
     public ResponseEntity<FinancialRecordResponse> getRecordById(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<FinancialRecord> record = financialRecordService.getRecordById(id);
-
-        if (record.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!record.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        return ResponseEntity.ok(financialRecordService.mapToResponse(record.get()));
+        return ResponseEntity.ok(financialRecordService.getRecordById(userDetails.getId(), id));
     }
 
     /**
-     * Update a financial record (with ownership verification)
+     * Update a financial record
      */
     @PutMapping("/{id}")
     public ResponseEntity<FinancialRecordResponse> updateRecord(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id,
             @Valid @RequestBody FinancialRecordUpdateRequest request) {
-        Optional<FinancialRecord> record = financialRecordService.getRecordById(id);
-
-        if (record.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!record.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        FinancialRecordResponse response = financialRecordService.updateRecord(id, request);
+        FinancialRecordResponse response = financialRecordService.updateRecord(userDetails.getId(), id, request);
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Delete a financial record (with ownership verification)
+     * Delete a financial record
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteRecord(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<FinancialRecord> record = financialRecordService.getRecordById(id);
-
-        if (record.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!record.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        financialRecordService.deleteRecord(id);
+        financialRecordService.deleteRecord(userDetails.getId(), id);
         return ResponseEntity.noContent().build();
     }
 

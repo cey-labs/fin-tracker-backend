@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
@@ -138,6 +139,79 @@ class DataOwnershipTest {
         call(PUT, "/api/labels/" + victimLabel, victim, Map.of("name", "Renamed", "color", "#445566"), 200);
         call(PUT, "/api/categories/" + victimCategory, victim,
                 Map.of("name", "Renamed", "categoryType", "EXPENSE", "color", "#445566"), 200);
+    }
+
+    @Test
+    void anotherUsersItemsCannotBeReadChangedOrDeleted() throws Exception {
+        long record = create(victim, "/api/records", record(victimAccount, Map.of()));
+        long template = create(victim, "/api/templates", template(Map.of("accountId", victimAccount)));
+        Map<String, Map<String, Object>> updates = itemUpdates(victimAccount, victimCategory, victimLabel, record, template);
+
+        for (var item : updates.entrySet()) {
+            JsonNode before = call(GET, item.getKey(), victim, null, 200);
+
+            call(GET, item.getKey(), attacker, null, 403);
+            call(PUT, item.getKey(), attacker, item.getValue(), 403);
+            call(DELETE, item.getKey(), attacker, null, 403);
+
+            assertEquals(before, call(GET, item.getKey(), victim, null, 200), "must be unchanged");
+        }
+        call(GET, "/api/templates/" + template + "/usage-count", attacker, null, 403);
+        call(POST, "/api/templates/" + template + "/use", attacker, null, 403);
+        call(POST, "/api/templates/" + template + "/use?accountId=" + attackerAccount, attacker, null, 403);
+        assertEquals(970, balance(victim, victimAccount));
+        assertEquals(1000, balance(attacker, attackerAccount));
+    }
+
+    @Test
+    void missingItemsAreNotFound() throws Exception {
+        long missing = 999_999_999L;
+        for (var item : itemUpdates(missing, missing, missing, missing, missing).entrySet()) {
+            call(GET, item.getKey(), attacker, null, 404);
+            call(PUT, item.getKey(), attacker, item.getValue(), 404);
+            call(DELETE, item.getKey(), attacker, null, 404);
+        }
+        call(GET, "/api/templates/" + missing + "/usage-count", attacker, null, 404);
+        call(POST, "/api/templates/" + missing + "/use", attacker, null, 404);
+    }
+
+    @Test
+    void systemCategoriesCanBeReadButNotChanged() throws Exception {
+        String path = "/api/categories/" + systemCategory;
+        call(GET, path, attacker, null, 200);
+        call(PUT, path, attacker, Map.of("name", "Mine", "categoryType", "EXPENSE", "color", "#445566"), 403);
+        call(DELETE, path, attacker, null, 403);
+        call(GET, path, victim, null, 200);
+    }
+
+    @Test
+    void ownersCanReadAndDeleteTheirOwnItems() throws Exception {
+        long account = createAccount(attacker, "Spare account");
+        long category = create(attacker, "/api/categories",
+                Map.of("name", "Spare", "categoryType", "EXPENSE", "color", "#112233"));
+        long label = create(attacker, "/api/labels", Map.of("name", "Spare", "color", "#112233"));
+        long record = create(attacker, "/api/records", record(attackerAccount, Map.of()));
+        long template = create(attacker, "/api/templates", template(Map.of("accountId", attackerAccount)));
+
+        create(attacker, "/api/templates/" + template + "/use", null);
+        assertEquals(1, call(GET, "/api/templates/" + template + "/usage-count", attacker, null, 200).asLong());
+
+        for (String path : itemUpdates(account, category, label, record, template).keySet()) {
+            call(GET, path, attacker, null, 200);
+            call(DELETE, path, attacker, null, 204);
+            call(GET, path, attacker, null, 404);
+        }
+    }
+
+    /** The path of each item, with a valid update for it. */
+    private Map<String, Map<String, Object>> itemUpdates(
+            long account, long category, long label, long record, long template) {
+        return Map.of(
+                "/api/accounts/" + account, Map.of("name", "Changed"),
+                "/api/categories/" + category, Map.of("name", "Changed", "categoryType", "EXPENSE", "color", "#445566"),
+                "/api/labels/" + label, Map.of("name", "Changed", "color", "#445566"),
+                "/api/records/" + record, Map.of("amount", 77),
+                "/api/templates/" + template, template(Map.of()));
     }
 
     private List<Map<String, Object>> foreignLinks() {

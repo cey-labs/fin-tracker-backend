@@ -2,6 +2,8 @@ package com.ceylabs.fintrackerbackend.service;
 
 import com.ceylabs.fintrackerbackend.dto.*;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.*;
 import com.ceylabs.fintrackerbackend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -118,17 +120,11 @@ public class TemplateService {
 
     // Update an existing template
     @Transactional
-    public TemplateResponse updateTemplate(Long templateId, TemplateCreateRequest request) {
-        Template template = templateRepository.findById(templateId)
-                .orElseThrow(() -> new IllegalStateException("Template with ID " + templateId + " does not exist"));
-
-        // Validate template belongs to user
-        if (!template.getUser().getId().equals(request.getUserId())) {
-            throw new IllegalStateException("Template does not belong to the specified user");
-        }
+    public TemplateResponse updateTemplate(Long userId, Long templateId, TemplateCreateRequest request) {
+        Template template = findOwnedTemplate(userId, templateId);
 
         // Check for duplicate name (excluding current template)
-        Optional<Template> existingTemplate = templateRepository.findByNameAndUserId(request.getName(), request.getUserId());
+        Optional<Template> existingTemplate = templateRepository.findByNameAndUserId(request.getName(), userId);
         if (existingTemplate.isPresent() && !existingTemplate.get().getId().equals(templateId)) {
             throw new IllegalStateException("Template with name '" + request.getName() + "' already exists for this user");
         }
@@ -137,7 +133,7 @@ public class TemplateService {
         Account account = null;
         if (request.getAccountId() != null) {
             account = accountRepository.findById(request.getAccountId())
-                    .filter(a -> a.getUser().getId().equals(request.getUserId()))
+                    .filter(a -> a.getUser().getId().equals(userId))
                     .orElseThrow(() -> new IllegalStateException("Account with ID " + request.getAccountId() + " does not exist"));
         }
 
@@ -148,7 +144,7 @@ public class TemplateService {
                 throw new IllegalStateException("To account is required for transfer templates");
             }
             toAccount = accountRepository.findById(request.getToAccountId())
-                    .filter(a -> a.getUser().getId().equals(request.getUserId()))
+                    .filter(a -> a.getUser().getId().equals(userId))
                     .orElseThrow(() -> new IllegalStateException("To account with ID " + request.getToAccountId() + " does not exist"));
         }
 
@@ -156,7 +152,7 @@ public class TemplateService {
         Category category = null;
         if (request.getCategoryId() != null) {
             category = categoryRepository.findById(request.getCategoryId())
-                    .filter(c -> c.isAccessibleBy(request.getUserId()))
+                    .filter(c -> c.isAccessibleBy(userId))
                     .orElseThrow(() -> new IllegalStateException("Category with ID " + request.getCategoryId() + " does not exist"));
         }
 
@@ -165,7 +161,7 @@ public class TemplateService {
         if (request.getLabelIds() != null && !request.getLabelIds().isEmpty()) {
             labels = request.getLabelIds().stream()
                     .map(labelId -> labelRepository.findById(labelId)
-                            .filter(l -> l.getUser().getId().equals(request.getUserId()))
+                            .filter(l -> l.getUser().getId().equals(userId))
                             .orElseThrow(() -> new IllegalStateException("Label with ID " + labelId + " does not exist")))
                     .collect(Collectors.toSet());
         }
@@ -190,9 +186,8 @@ public class TemplateService {
 
     // Delete a template
     @Transactional
-    public void deleteTemplate(Long templateId) {
-        Template template = templateRepository.findById(templateId)
-                .orElseThrow(() -> new IllegalStateException("Template with ID " + templateId + " does not exist"));
+    public void deleteTemplate(Long userId, Long templateId) {
+        Template template = findOwnedTemplate(userId, templateId);
 
         // Note: Deleting a template does not affect financial records created from it
         // The templateId field in FinancialRecord will still reference this template
@@ -202,13 +197,12 @@ public class TemplateService {
 
     // Create a financial record from a template
     @Transactional
-    public FinancialRecordResponse createRecordFromTemplate(Long templateId, BigDecimal amount, LocalDate recordDate, Long accountIdOverride, Long toAccountIdOverride) {
-        Template template = templateRepository.findById(templateId)
-                .orElseThrow(() -> new IllegalStateException("Template with ID " + templateId + " does not exist"));
+    public FinancialRecordResponse createRecordFromTemplate(Long userId, Long templateId, BigDecimal amount, LocalDate recordDate, Long accountIdOverride, Long toAccountIdOverride) {
+        Template template = findOwnedTemplate(userId, templateId);
 
         // Build FinancialRecordCreateRequest from template
         FinancialRecordCreateRequest request = new FinancialRecordCreateRequest();
-        request.setUserId(template.getUser().getId());
+        request.setUserId(userId);
 
         // Use override account or template account
         if (accountIdOverride != null) {
@@ -272,8 +266,19 @@ public class TemplateService {
     }
 
     // Get template by ID
-    public Optional<Template> getTemplateById(Long templateId) {
-        return templateRepository.findById(templateId);
+    @Transactional(readOnly = true)
+    public TemplateResponse getTemplateById(Long userId, Long templateId) {
+        return mapToResponse(findOwnedTemplate(userId, templateId));
+    }
+
+    // Find a template that belongs to the user
+    private Template findOwnedTemplate(Long userId, Long templateId) {
+        Template template = templateRepository.findById(templateId)
+                .orElseThrow(() -> new ItemNotFoundException("Template with ID " + templateId + " does not exist"));
+        if (!template.getUser().getId().equals(userId)) {
+            throw new ItemAccessDeniedException("You do not have access to template " + templateId);
+        }
+        return template;
     }
 
     // Get all templates by user
@@ -298,7 +303,9 @@ public class TemplateService {
     }
 
     // Get template usage count
-    public Long getTemplateUsageCount(Long templateId) {
+    @Transactional(readOnly = true)
+    public Long getTemplateUsageCount(Long userId, Long templateId) {
+        findOwnedTemplate(userId, templateId); // only the owner may see it
         return templateRepository.countTemplateUsage(templateId);
     }
 

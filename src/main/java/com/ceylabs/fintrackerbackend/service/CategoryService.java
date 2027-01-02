@@ -3,6 +3,8 @@ package com.ceylabs.fintrackerbackend.service;
 import com.ceylabs.fintrackerbackend.dto.CategoryCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.CategoryResponse;
 import com.ceylabs.fintrackerbackend.enums.CategoryType;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.Category;
 import com.ceylabs.fintrackerbackend.model.User;
 import com.ceylabs.fintrackerbackend.repository.CategoryRepository;
@@ -52,22 +54,16 @@ public class CategoryService {
 
     // Update an existing category
     @Transactional
-    public CategoryResponse updateCategory(Long categoryId, CategoryCreateRequest request) {
-        Category category = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new IllegalStateException("Category with ID " + categoryId + " does not exist"));
+    public CategoryResponse updateCategory(Long userId, Long categoryId, CategoryCreateRequest request) {
+        Category category = findOwnedCategory(userId, categoryId);
 
         // Prevent updating system default categories
         if (category.getIsSystemDefault()) {
             throw new IllegalStateException("Cannot update system default categories");
         }
 
-        // Validate category belongs to user
-        if (!category.getUser().getId().equals(request.getUserId())) {
-            throw new IllegalStateException("Category does not belong to the specified user");
-        }
-
         // Check for duplicate name (excluding current category)
-        Optional<Category> existingCategory = categoryRepository.findByNameAndUserId(request.getName(), request.getUserId());
+        Optional<Category> existingCategory = categoryRepository.findByNameAndUserId(request.getName(), userId);
         if (existingCategory.isPresent() && !existingCategory.get().getId().equals(categoryId)) {
             throw new IllegalStateException("Category with name '" + request.getName() + "' already exists for this user");
         }
@@ -86,9 +82,8 @@ public class CategoryService {
 
     // Delete a category
     @Transactional
-    public void deleteCategory(Long categoryId) {
-        Category category = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new IllegalStateException("Category with ID " + categoryId + " does not exist"));
+    public void deleteCategory(Long userId, Long categoryId) {
+        Category category = findOwnedCategory(userId, categoryId);
 
         // Prevent deleting system default categories
         if (category.getIsSystemDefault()) {
@@ -102,9 +97,29 @@ public class CategoryService {
         categoryRepository.delete(category);
     }
 
-    // Get category by ID
-    public Optional<Category> getCategoryById(Long categoryId) {
-        return categoryRepository.findById(categoryId);
+    // Get category by ID (the user's own, or a system category)
+    @Transactional(readOnly = true)
+    public CategoryResponse getCategoryById(Long userId, Long categoryId) {
+        return mapToResponse(findAccessibleCategory(userId, categoryId));
+    }
+
+    // Find a category that the user may see: their own, or a system category
+    private Category findAccessibleCategory(Long userId, Long categoryId) {
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ItemNotFoundException("Category with ID " + categoryId + " does not exist"));
+        if (!category.isAccessibleBy(userId)) {
+            throw new ItemAccessDeniedException("You do not have access to category " + categoryId);
+        }
+        return category;
+    }
+
+    // Find a category that the user may change: only their own, since system categories are shared
+    private Category findOwnedCategory(Long userId, Long categoryId) {
+        Category category = findAccessibleCategory(userId, categoryId);
+        if (category.getUser() == null) {
+            throw new ItemAccessDeniedException("System categories cannot be changed");
+        }
+        return category;
     }
 
     // Get all categories by user (including system defaults)
