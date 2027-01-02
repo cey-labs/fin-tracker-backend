@@ -127,7 +127,10 @@ public interface FinancialRecordRepository extends JpaRepository<FinancialRecord
            "AND (:categoryId IS NULL OR fr.category.id = :categoryId) " +
            "AND (:recordType IS NULL OR fr.recordType = :recordType) " +
            "AND (:startDate IS NULL OR fr.recordDate >= :startDate) " +
-           "AND (:endDate IS NULL OR fr.recordDate <= :endDate)")
+           "AND (:endDate IS NULL OR fr.recordDate <= :endDate) " +
+           // LOCATE rather than LIKE, so that % and _ are ordinary characters
+           "AND (:search IS NULL OR LOCATE(LOWER(:search), LOWER(fr.note)) > 0 " +
+           "OR LOCATE(LOWER(:search), LOWER(fr.payer)) > 0)")
     Page<FinancialRecord> findPage(
             @Param("userId") Long userId,
             @Param("accountId") Long accountId,
@@ -135,6 +138,7 @@ public interface FinancialRecordRepository extends JpaRepository<FinancialRecord
             @Param("recordType") RecordType recordType,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate,
+            @Param("search") String search,
             Pageable pageable);
 
     // The totals below are per currency, and leave out accounts that are excluded from statistics
