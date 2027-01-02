@@ -108,10 +108,10 @@ class RecordPageAndSummaryTest {
 
         JsonNode summary = call(HttpMethod.GET, "/api/records/summary?" + JANUARY, "");
 
-        assertEquals(500, summary.get("totalIncome").asDouble());
-        assertEquals(1, summary.get("incomeCount").asInt());
-        assertEquals(42.30, summary.get("totalExpense").asDouble());
-        assertEquals(4, summary.get("expenseCount").asInt());
+        JsonNode totals = summary.get("totals");
+        assertEquals(2, totals.size(), "Transfers have no total");
+        assertTotal(totals.get(0), "USD", "EXPENSE", 42.30, 4);
+        assertTotal(totals.get(1), "USD", "INCOME", 500, 1);
 
         JsonNode categories = summary.get("categories");
         assertEquals(2, categories.size(), "Neither the transfer nor the uncategorized expense has a category total");
@@ -138,9 +138,8 @@ class RecordPageAndSummaryTest {
 
         JsonNode summary = call(HttpMethod.GET, "/api/records/summary?" + JANUARY, "");
 
-        assertEquals(0, summary.get("incomeCount").asInt());
-        assertEquals(10, summary.get("totalExpense").asDouble());
-        assertEquals(1, summary.get("expenseCount").asInt());
+        assertEquals(1, summary.get("totals").size());
+        assertTotal(summary.get("totals").get(0), "USD", "EXPENSE", 10, 1);
         assertEquals(1, summary.get("categories").size());
         assertEquals(10, summary.get("categories").get(0).get("total").asDouble());
         assertEquals(1, summary.get("dailyExpenses").size());
@@ -148,11 +147,36 @@ class RecordPageAndSummaryTest {
     }
 
     @Test
-    void summaryWithoutRecordsIsZero() throws Exception {
+    void summaryKeepsCurrenciesApart() throws Exception {
+        expense(savings, 10, "2026-01-15", "09:00:00");
+        expenseIn("LKR", 3000);
+        expenseIn("lkr", 500);
+
         JsonNode summary = call(HttpMethod.GET, "/api/records/summary?" + JANUARY, "");
 
-        assertEquals(0, summary.get("totalIncome").asDouble());
-        assertEquals(0, summary.get("totalExpense").asDouble());
+        assertEquals(2, summary.get("totals").size());
+        assertTotal(summary.get("totals").get(0), "LKR", "EXPENSE", 3500, 2);
+        assertTotal(summary.get("totals").get(1), "USD", "EXPENSE", 10, 1);
+        for (String part : List.of("categories", "dailyExpenses")) {
+            JsonNode perCurrency = summary.get(part);
+            assertEquals(2, perCurrency.size(), part);
+            perCurrency.forEach(total -> assertEquals(
+                    total.get("currency").asString().equals("LKR") ? 3500 : 10, total.get("total").asDouble(), part));
+        }
+    }
+
+    @Test
+    void accountCurrenciesAreSavedInUppercase() throws Exception {
+        call(HttpMethod.PUT, "/api/accounts/" + cash, "{\"currency\":\"lkr\"}");
+
+        assertEquals("LKR", call(HttpMethod.GET, "/api/accounts/" + cash, "").get("currency").asString());
+    }
+
+    @Test
+    void summaryWithoutRecordsIsEmpty() throws Exception {
+        JsonNode summary = call(HttpMethod.GET, "/api/records/summary?" + JANUARY, "");
+
+        assertEquals(0, summary.get("totals").size());
         assertEquals(0, summary.get("categories").size());
         assertEquals(0, summary.get("dailyExpenses").size());
     }
@@ -163,7 +187,7 @@ class RecordPageAndSummaryTest {
         register();
 
         assertEquals(List.of(), ids(page("accountId=" + savings)));
-        assertEquals(0, call(HttpMethod.GET, "/api/records/summary?" + JANUARY, "").get("expenseCount").asInt());
+        assertEquals(0, call(HttpMethod.GET, "/api/records/summary?" + JANUARY, "").get("totals").size());
     }
 
     private void register() throws Exception {
@@ -186,6 +210,19 @@ class RecordPageAndSummaryTest {
 
     private long expense(long accountId, double amount, String date, String time) throws Exception {
         return create(accountId, amount, "EXPENSE", food, date, time);
+    }
+
+    private void expenseIn(String currency, double amount) throws Exception {
+        call(HttpMethod.POST, "/api/records", """
+                {"accountId":%d,"amount":%s,"currency":"%s","recordType":"EXPENSE","categoryId":%d,"recordDate":"2026-01-15"}"""
+                .formatted(cash, amount, currency, food));
+    }
+
+    private void assertTotal(JsonNode actual, String currency, String type, double total, int recordCount) {
+        assertEquals(currency, actual.get("currency").asString());
+        assertEquals(type, actual.get("recordType").asString());
+        assertEquals(total, actual.get("total").asDouble());
+        assertEquals(recordCount, actual.get("recordCount").asInt());
     }
 
     private long create(long accountId, double amount, String type, Long categoryId, String date, String time)

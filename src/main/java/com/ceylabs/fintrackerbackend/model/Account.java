@@ -8,6 +8,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Locale;
 
 @Entity
 public class Account {
@@ -164,7 +165,7 @@ public class Account {
     }
 
     public void setCurrency(String currency) {
-        this.currency = currency;
+        this.currency = currency == null ? null : currency.toUpperCase(Locale.ROOT);
     }
 
     public Boolean getExcludeFromStatistics() {

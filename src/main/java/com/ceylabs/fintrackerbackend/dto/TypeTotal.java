@@ -4,5 +4,5 @@ import com.ceylabs.fintrackerbackend.enums.RecordType;
 
 import java.math.BigDecimal;
 
-public record TypeTotal(RecordType recordType, BigDecimal total, Long recordCount) {
+public record TypeTotal(String currency, RecordType recordType, BigDecimal total, Long recordCount) {
 }

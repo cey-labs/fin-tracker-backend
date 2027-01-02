@@ -137,26 +137,28 @@ public interface FinancialRecordRepository extends JpaRepository<FinancialRecord
             @Param("endDate") LocalDate endDate,
             Pageable pageable);
 
-    // The totals below leave out accounts that are excluded from statistics
+    // The totals below are per currency, and leave out accounts that are excluded from statistics
 
-    // Totals and record counts per record type
-    @Query("SELECT new com.ceylabs.fintrackerbackend.dto.TypeTotal(fr.recordType, SUM(fr.amount), COUNT(fr)) " +
+    // Income and expense totals with record counts
+    @Query("SELECT new com.ceylabs.fintrackerbackend.dto.TypeTotal(fr.currency, fr.recordType, SUM(fr.amount), COUNT(fr)) " +
            "FROM FinancialRecord fr " +
-           "WHERE fr.user.id = :userId AND fr.recordDate BETWEEN :startDate AND :endDate " +
+           "WHERE fr.user.id = :userId AND fr.recordType <> com.ceylabs.fintrackerbackend.enums.RecordType.TRANSFER " +
+           "AND fr.recordDate BETWEEN :startDate AND :endDate " +
            "AND fr.account.excludeFromStatistics = false " +
-           "GROUP BY fr.recordType")
+           "GROUP BY fr.currency, fr.recordType ORDER BY fr.currency, fr.recordType")
     List<TypeTotal> getTotalsByType(
             @Param("userId") Long userId,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
 
     // Income and expense totals per category, largest first
-    @Query("SELECT new com.ceylabs.fintrackerbackend.dto.CategoryTotal(c.id, c.name, c.color, fr.recordType, SUM(fr.amount)) " +
+    @Query("SELECT new com.ceylabs.fintrackerbackend.dto.CategoryTotal(" +
+           "fr.currency, c.id, c.name, c.color, fr.recordType, SUM(fr.amount)) " +
            "FROM FinancialRecord fr JOIN fr.category c " +
            "WHERE fr.user.id = :userId AND fr.recordType <> com.ceylabs.fintrackerbackend.enums.RecordType.TRANSFER " +
            "AND fr.recordDate BETWEEN :startDate AND :endDate " +
            "AND fr.account.excludeFromStatistics = false " +
-           "GROUP BY c.id, c.name, c.color, fr.recordType " +
+           "GROUP BY fr.currency, c.id, c.name, c.color, fr.recordType " +
            "ORDER BY SUM(fr.amount) DESC, c.id")
     List<CategoryTotal> getTotalsByCategory(
             @Param("userId") Long userId,
@@ -164,12 +166,12 @@ public interface FinancialRecordRepository extends JpaRepository<FinancialRecord
             @Param("endDate") LocalDate endDate);
 
     // Expense total of each day that has any
-    @Query("SELECT new com.ceylabs.fintrackerbackend.dto.DailyTotal(fr.recordDate, SUM(fr.amount)) " +
+    @Query("SELECT new com.ceylabs.fintrackerbackend.dto.DailyTotal(fr.currency, fr.recordDate, SUM(fr.amount)) " +
            "FROM FinancialRecord fr " +
            "WHERE fr.user.id = :userId AND fr.recordType = com.ceylabs.fintrackerbackend.enums.RecordType.EXPENSE " +
            "AND fr.recordDate BETWEEN :startDate AND :endDate " +
            "AND fr.account.excludeFromStatistics = false " +
-           "GROUP BY fr.recordDate ORDER BY fr.recordDate")
+           "GROUP BY fr.currency, fr.recordDate ORDER BY fr.recordDate, fr.currency")
     List<DailyTotal> getDailyExpenses(
             @Param("userId") Long userId,
             @Param("startDate") LocalDate startDate,
