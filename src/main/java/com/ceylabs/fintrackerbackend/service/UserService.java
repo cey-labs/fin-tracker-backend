@@ -43,6 +43,16 @@ public class UserService {
     }
 
     /**
+     * Lets a user's changes to records and accounts run only one at a time, until the transaction ends.
+     * Otherwise, two changes at once could start from the same balance and one would be lost.
+     * Call it before reading anything else, so that nothing was read before an earlier change finished.
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void lockForBalanceChange(Long userId) {
+        userRepository.findByIdForUpdate(userId);
+    }
+
+    /**
      * Creates a user without authentication.
      * @deprecated Use /api/auth/register endpoint instead for proper authentication
      */

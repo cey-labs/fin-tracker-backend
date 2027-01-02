@@ -53,6 +53,8 @@ public class FinancialRecordService {
     // Create a new financial record with automatic balance updates
     @Transactional
     public FinancialRecordResponse createRecord(FinancialRecordCreateRequest request) {
+        userService.lockForBalanceChange(request.getUserId());
+
         // Validate user exists
         User user = userService.getUserById(request.getUserId())
                 .orElseThrow(() -> new IllegalStateException("User with ID " + request.getUserId() + " does not exist"));
@@ -136,6 +138,7 @@ public class FinancialRecordService {
     // Update an existing financial record
     @Transactional
     public FinancialRecordResponse updateRecord(Long userId, Long recordId, FinancialRecordUpdateRequest request) {
+        userService.lockForBalanceChange(userId);
         FinancialRecord record = findOwnedRecord(userId, recordId);
 
         // Store old values for balance adjustment
@@ -224,6 +227,7 @@ public class FinancialRecordService {
     // Delete a financial record and rollback balance changes
     @Transactional
     public void deleteRecord(Long userId, Long recordId) {
+        userService.lockForBalanceChange(userId);
         FinancialRecord record = findOwnedRecord(userId, recordId);
 
         // Rollback balance changes

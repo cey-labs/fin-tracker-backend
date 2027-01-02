@@ -198,6 +198,7 @@ public class TemplateService {
     // Create a financial record from a template
     @Transactional
     public FinancialRecordResponse createRecordFromTemplate(Long userId, Long templateId, BigDecimal amount, LocalDate recordDate, Long accountIdOverride, Long toAccountIdOverride) {
+        userService.lockForBalanceChange(userId);
         Template template = findOwnedTemplate(userId, templateId);
 
         // Build FinancialRecordCreateRequest from template
