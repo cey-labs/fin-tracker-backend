@@ -6,7 +6,6 @@ import com.ceylabs.fintrackerbackend.dto.FinancialRecordUpdateRequest;
 import com.ceylabs.fintrackerbackend.dto.LabelResponse;
 import com.ceylabs.fintrackerbackend.dto.PageResponse;
 import com.ceylabs.fintrackerbackend.dto.RecordSummaryResponse;
-import com.ceylabs.fintrackerbackend.dto.TypeTotal;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
 import com.ceylabs.fintrackerbackend.model.*;
 import com.ceylabs.fintrackerbackend.repository.*;
@@ -253,20 +252,10 @@ public class FinancialRecordService {
     // Get income and expense totals for a date range
     @Transactional(readOnly = true)
     public RecordSummaryResponse getSummary(Long userId, LocalDate startDate, LocalDate endDate) {
-        List<TypeTotal> totals = financialRecordRepository.getTotalsByType(userId, startDate, endDate);
-        TypeTotal income = totalOf(RecordType.INCOME, totals);
-        TypeTotal expense = totalOf(RecordType.EXPENSE, totals);
-        return new RecordSummaryResponse(income.total(), income.recordCount(), expense.total(), expense.recordCount(),
+        return new RecordSummaryResponse(
+                financialRecordRepository.getTotalsByType(userId, startDate, endDate),
                 financialRecordRepository.getTotalsByCategory(userId, startDate, endDate),
                 financialRecordRepository.getDailyExpenses(userId, startDate, endDate));
-    }
-
-    // Helper method: A type without records is missing from the query result
-    private TypeTotal totalOf(RecordType type, List<TypeTotal> totals) {
-        return totals.stream()
-                .filter(t -> t.recordType() == type)
-                .findFirst()
-                .orElse(new TypeTotal(type, BigDecimal.ZERO, 0L));
     }
 
     // Get all records by user
