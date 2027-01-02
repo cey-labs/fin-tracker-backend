@@ -4,10 +4,16 @@ import com.ceylabs.fintrackerbackend.dto.FinancialRecordCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.FinancialRecordResponse;
 import com.ceylabs.fintrackerbackend.dto.FinancialRecordUpdateRequest;
 import com.ceylabs.fintrackerbackend.dto.LabelResponse;
+import com.ceylabs.fintrackerbackend.dto.PageResponse;
+import com.ceylabs.fintrackerbackend.dto.RecordSummaryResponse;
+import com.ceylabs.fintrackerbackend.dto.TypeTotal;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
 import com.ceylabs.fintrackerbackend.model.*;
 import com.ceylabs.fintrackerbackend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +27,9 @@ import java.util.stream.Collectors;
 
 @Service
 public class FinancialRecordService {
+
+    // The ID comes last so that records with the same date and time never swap between pages
+    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "recordDate", "recordTime", "id");
 
     @Autowired
     private FinancialRecordRepository financialRecordRepository;
@@ -228,6 +237,36 @@ public class FinancialRecordService {
     // Get record by ID
     public Optional<FinancialRecord> getRecordById(Long recordId) {
         return financialRecordRepository.findById(recordId);
+    }
+
+    // Get one page of a user's records, newest first. Filters that are null are ignored.
+    @Transactional(readOnly = true)
+    public PageResponse<FinancialRecordResponse> getRecordPage(Long userId, Long accountId, Long categoryId,
+                                                               RecordType recordType, LocalDate startDate,
+                                                               LocalDate endDate, int page, int size) {
+        Page<FinancialRecord> records = financialRecordRepository.findPage(userId, accountId, categoryId, recordType,
+                startDate, endDate, PageRequest.of(page, size, NEWEST_FIRST));
+        return new PageResponse<>(records.map(this::mapToResponse).getContent(), page, size,
+                records.getTotalElements(), records.getTotalPages());
+    }
+
+    // Get income and expense totals for a date range
+    @Transactional(readOnly = true)
+    public RecordSummaryResponse getSummary(Long userId, LocalDate startDate, LocalDate endDate) {
+        List<TypeTotal> totals = financialRecordRepository.getTotalsByType(userId, startDate, endDate);
+        TypeTotal income = totalOf(RecordType.INCOME, totals);
+        TypeTotal expense = totalOf(RecordType.EXPENSE, totals);
+        return new RecordSummaryResponse(income.total(), income.recordCount(), expense.total(), expense.recordCount(),
+                financialRecordRepository.getTotalsByCategory(userId, startDate, endDate),
+                financialRecordRepository.getDailyExpenses(userId, startDate, endDate));
+    }
+
+    // Helper method: A type without records is missing from the query result
+    private TypeTotal totalOf(RecordType type, List<TypeTotal> totals) {
+        return totals.stream()
+                .filter(t -> t.recordType() == type)
+                .findFirst()
+                .orElse(new TypeTotal(type, BigDecimal.ZERO, 0L));
     }
 
     // Get all records by user
