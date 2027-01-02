@@ -1,5 +1,7 @@
 package com.ceylabs.fintrackerbackend.controller;
 
+import com.ceylabs.fintrackerbackend.model.FinancialRecord;
+import com.ceylabs.fintrackerbackend.repository.FinancialRecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +31,8 @@ class RecordUpdateTest {
     private MockMvc mockMvc;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private FinancialRecordRepository recordRepository;
 
     private String token = "";
     private String recordPath;
@@ -122,15 +126,85 @@ class RecordUpdateTest {
         assertBalances(995, 1000, 1000);
     }
 
+    @Test
+    void recordsGetTheCurrencyOfTheirAccount() throws Exception {
+        long rupees = createAccount("Rupees", "LKR");
+
+        JsonNode created = call(HttpMethod.POST, "/api/records", expenseJson(rupees, ""));
+        assertEquals("LKR", created.get("currency").asString());
+
+        call(HttpMethod.PUT, recordPath, "{\"accountId\":%d}".formatted(rupees));
+        assertEquals("LKR", saved("currency").asString());
+    }
+
+    @Test
+    void aRecordCannotUseAnotherCurrencyThanItsAccount() throws Exception {
+        long rupees = createAccount("Rupees", "LKR");
+
+        assertRejected(HttpMethod.POST, "/api/records", expenseJson(rupees, "\"currency\":\"USD\","));
+        assertRejected(HttpMethod.PUT, recordPath, "{\"currency\":\"LKR\"}");
+        assertEquals(1000, balance(rupees));
+        assertBalances(995, 1000, 1000);
+    }
+
+    @Test
+    void transfersStayWithinOneCurrency() throws Exception {
+        long rupees = createAccount("Rupees", "LKR");
+
+        assertRejected(HttpMethod.POST, "/api/records", """
+                {"accountId":%d,"toAccountId":%d,"amount":5,"recordType":"TRANSFER","recordDate":"2026-01-15"}"""
+                .formatted(savings, rupees));
+        assertRejected(HttpMethod.PUT, recordPath, "{\"recordType\":\"TRANSFER\",\"toAccountId\":%d}".formatted(rupees));
+        assertEquals(1000, balance(rupees));
+        assertBalances(995, 1000, 1000);
+    }
+
+    @Test
+    void updatingAnOlderRecordCorrectsItsCurrency() throws Exception {
+        FinancialRecord record = recordRepository.findById(Long.valueOf(recordPath.replaceAll(".*/", ""))).orElseThrow();
+        record.setCurrency("EUR");
+        recordRepository.save(record);
+
+        call(HttpMethod.PUT, recordPath, "{\"amount\":6}");
+
+        assertEquals("USD", saved("currency").asString());
+    }
+
+    @Test
+    void theCurrencyOfAnAccountIsFixedOnceItHasRecords() throws Exception {
+        assertRejected(HttpMethod.PUT, "/api/accounts/" + savings, "{\"currency\":\"LKR\"}");
+        call(HttpMethod.PUT, "/api/accounts/" + savings, "{\"currency\":\"USD\",\"name\":\"Renamed\"}");
+        call(HttpMethod.PUT, "/api/accounts/" + third, "{\"currency\":\"LKR\"}");
+
+        changeToTransfer(savings, cash);
+        assertRejected(HttpMethod.PUT, "/api/accounts/" + cash, "{\"currency\":\"LKR\"}");
+    }
+
+    private String expenseJson(long accountId, String currencyField) {
+        return """
+                {"accountId":%d,"amount":5,%s"recordType":"EXPENSE","recordDate":"2026-01-15"}"""
+                .formatted(accountId, currencyField);
+    }
+
+    private void assertRejected(HttpMethod method, String path, String json) throws Exception {
+        mockMvc.perform(request(method, path).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest());
+    }
+
     private void changeToTransfer(long from, long to) throws Exception {
         call(HttpMethod.PUT, recordPath,
                 "{\"recordType\":\"TRANSFER\",\"accountId\":%d,\"toAccountId\":%d}".formatted(from, to));
     }
 
     private long createAccount(String name) throws Exception {
+        return createAccount(name, "USD");
+    }
+
+    private long createAccount(String name, String currency) throws Exception {
         return call(HttpMethod.POST, "/api/accounts", """
-                {"name":"%s","accountType":"GENERAL","initialAmount":1000,"currency":"USD","color":"#112233"}"""
-                .formatted(name)).get("id").asLong();
+                {"name":"%s","accountType":"GENERAL","initialAmount":1000,"currency":"%s","color":"#112233"}"""
+                .formatted(name, currency)).get("id").asLong();
     }
 
     private void assertBalances(double savingsBalance, double cashBalance, double thirdBalance) throws Exception {

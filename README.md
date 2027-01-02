@@ -133,18 +133,18 @@ Migration files are located in `src/main/resources/db/migration/`
 - `GET /api/accounts/user/{userId}` - Get user's accounts
 - `GET /api/accounts/{id}` - Get account by ID
 - `POST /api/accounts` - Create account
-- `PUT /api/accounts/{id}` - Update account
+- `PUT /api/accounts/{id}` - Update account. The currency can only change while the account has no records
 - `DELETE /api/accounts/{id}` - Delete account
 
 ### Financial Records API
 **Base Path:** `/api/records`
 
-- `POST /api/records` - Create financial record
+- `POST /api/records` - Create financial record. It gets the currency of its account; sending a different one, or transferring between currencies, returns 400
 - `GET /api/records` - Get records (supports filtering by userId, accountId, categoryId, recordType, date range)
 - `GET /api/records/page` - Get one page of records, newest first. Takes `page` (from 0), `size` (1–100, default 20), `accountId`, `categoryId`, `recordType`, `startDate` and `endDate`; all given filters apply together
 - `GET /api/records/summary` - Get income and expense totals for each currency, also by category and by day. Requires `startDate` and `endDate`. Leaves out transfers and accounts that are excluded from statistics
 - `GET /api/records/{id}` - Get record by ID
-- `PUT /api/records/{id}` - Update record. Fields left out keep their value; send `"paymentType": null` to clear the payment type
+- `PUT /api/records/{id}` - Update record. Fields left out keep their value, but the currency always follows the account. Send `"paymentType": null` to clear the payment type
 - `DELETE /api/records/{id}` - Delete record
 - `GET /api/records/user/{userId}/account/{accountId}` - Get records by user and account
 - `GET /api/records/user/{userId}/range` - Get records by date range

@@ -7,6 +7,7 @@ import com.ceylabs.fintrackerbackend.enums.AccountType;
 import com.ceylabs.fintrackerbackend.model.Account;
 import com.ceylabs.fintrackerbackend.model.User;
 import com.ceylabs.fintrackerbackend.repository.AccountRepository;
+import com.ceylabs.fintrackerbackend.repository.FinancialRecordRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,9 @@ public class AccountService {
 
     @Autowired
     private AccountRepository accountRepository;
+
+    @Autowired
+    private FinancialRecordRepository financialRecordRepository;
 
     @Autowired
     private UserService userService;
@@ -48,6 +52,12 @@ public class AccountService {
     public AccountResponse updateAccount(Long accountId, AccountUpdateRequest request) {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new IllegalStateException("Account not found: " + accountId));
+
+        // Records are in the currency of their account, so it can't change under them
+        if (request.getCurrency() != null && !request.getCurrency().equalsIgnoreCase(account.getCurrency())
+                && financialRecordRepository.existsByAccountIdOrToAccountId(accountId, accountId)) {
+            throw new IllegalStateException("Cannot change the currency of an account that has records");
+        }
 
         // Update common fields if provided
         if (request.getName() != null) account.setName(request.getName());

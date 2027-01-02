@@ -183,6 +183,9 @@ public interface FinancialRecordRepository extends JpaRepository<FinancialRecord
     // Count records by account
     Long countByAccountId(Long accountId);
 
+    // Check whether any record uses an account, including transfers to it
+    boolean existsByAccountIdOrToAccountId(Long accountId, Long toAccountId);
+
     // Count records by category
     Long countByCategoryId(Long categoryId);
 }
