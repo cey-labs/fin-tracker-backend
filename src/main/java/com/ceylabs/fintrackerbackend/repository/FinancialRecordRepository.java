@@ -1,8 +1,14 @@
 package com.ceylabs.fintrackerbackend.repository;
 
+import com.ceylabs.fintrackerbackend.dto.CategoryTotal;
+import com.ceylabs.fintrackerbackend.dto.DailyTotal;
+import com.ceylabs.fintrackerbackend.dto.TypeTotal;
 import com.ceylabs.fintrackerbackend.enums.PaymentStatus;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
 import com.ceylabs.fintrackerbackend.model.FinancialRecord;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -113,6 +119,56 @@ public interface FinancialRecordRepository extends JpaRepository<FinancialRecord
     // Find recent records by user (ordered by record date and time)
     @Query("SELECT fr FROM FinancialRecord fr WHERE fr.user.id = :userId ORDER BY fr.recordDate DESC, fr.recordTime DESC")
     List<FinancialRecord> findRecentRecordsByUser(@Param("userId") Long userId);
+
+    // One page of a user's records. Filters that are null are ignored; the rest all apply together.
+    @EntityGraph(attributePaths = {"account", "toAccount", "category"})
+    @Query("SELECT fr FROM FinancialRecord fr WHERE fr.user.id = :userId " +
+           "AND (:accountId IS NULL OR fr.account.id = :accountId) " +
+           "AND (:categoryId IS NULL OR fr.category.id = :categoryId) " +
+           "AND (:recordType IS NULL OR fr.recordType = :recordType) " +
+           "AND (:startDate IS NULL OR fr.recordDate >= :startDate) " +
+           "AND (:endDate IS NULL OR fr.recordDate <= :endDate)")
+    Page<FinancialRecord> findPage(
+            @Param("userId") Long userId,
+            @Param("accountId") Long accountId,
+            @Param("categoryId") Long categoryId,
+            @Param("recordType") RecordType recordType,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            Pageable pageable);
+
+    // Totals and record counts per record type
+    @Query("SELECT new com.ceylabs.fintrackerbackend.dto.TypeTotal(fr.recordType, SUM(fr.amount), COUNT(fr)) " +
+           "FROM FinancialRecord fr " +
+           "WHERE fr.user.id = :userId AND fr.recordDate BETWEEN :startDate AND :endDate " +
+           "GROUP BY fr.recordType")
+    List<TypeTotal> getTotalsByType(
+            @Param("userId") Long userId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    // Income and expense totals per category, largest first
+    @Query("SELECT new com.ceylabs.fintrackerbackend.dto.CategoryTotal(c.id, c.name, c.color, fr.recordType, SUM(fr.amount)) " +
+           "FROM FinancialRecord fr JOIN fr.category c " +
+           "WHERE fr.user.id = :userId AND fr.recordType <> com.ceylabs.fintrackerbackend.enums.RecordType.TRANSFER " +
+           "AND fr.recordDate BETWEEN :startDate AND :endDate " +
+           "GROUP BY c.id, c.name, c.color, fr.recordType " +
+           "ORDER BY SUM(fr.amount) DESC, c.id")
+    List<CategoryTotal> getTotalsByCategory(
+            @Param("userId") Long userId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    // Expense total of each day that has any
+    @Query("SELECT new com.ceylabs.fintrackerbackend.dto.DailyTotal(fr.recordDate, SUM(fr.amount)) " +
+           "FROM FinancialRecord fr " +
+           "WHERE fr.user.id = :userId AND fr.recordType = com.ceylabs.fintrackerbackend.enums.RecordType.EXPENSE " +
+           "AND fr.recordDate BETWEEN :startDate AND :endDate " +
+           "GROUP BY fr.recordDate ORDER BY fr.recordDate")
+    List<DailyTotal> getDailyExpenses(
+            @Param("userId") Long userId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
 
     // Count records by user
     Long countByUserId(Long userId);

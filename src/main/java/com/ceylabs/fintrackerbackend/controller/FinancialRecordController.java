@@ -3,11 +3,15 @@ package com.ceylabs.fintrackerbackend.controller;
 import com.ceylabs.fintrackerbackend.dto.FinancialRecordCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.FinancialRecordResponse;
 import com.ceylabs.fintrackerbackend.dto.FinancialRecordUpdateRequest;
+import com.ceylabs.fintrackerbackend.dto.PageResponse;
+import com.ceylabs.fintrackerbackend.dto.RecordSummaryResponse;
 import com.ceylabs.fintrackerbackend.enums.RecordType;
 import com.ceylabs.fintrackerbackend.model.FinancialRecord;
 import com.ceylabs.fintrackerbackend.security.CustomUserDetails;
 import com.ceylabs.fintrackerbackend.service.FinancialRecordService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -68,6 +72,34 @@ public class FinancialRecordController {
         }
 
         return ResponseEntity.ok(records);
+    }
+
+    /**
+     * Get one page of the authenticated user's records, newest first. All given filters apply together.
+     */
+    @GetMapping("/page")
+    public ResponseEntity<PageResponse<FinancialRecordResponse>> getRecordPage(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam(required = false) Long accountId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) RecordType recordType,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return ResponseEntity.ok(financialRecordService.getRecordPage(
+                userDetails.getId(), accountId, categoryId, recordType, startDate, endDate, page, size));
+    }
+
+    /**
+     * Get the authenticated user's income and expense totals for a date range
+     */
+    @GetMapping("/summary")
+    public ResponseEntity<RecordSummaryResponse> getSummary(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ResponseEntity.ok(financialRecordService.getSummary(userDetails.getId(), startDate, endDate));
     }
 
     /**
