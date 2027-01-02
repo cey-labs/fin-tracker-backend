@@ -127,6 +127,27 @@ class RecordUpdateTest {
     }
 
     @Test
+    void aCategoryMustFitTheRecordType() throws Exception {
+        long food = createCategory("Food", "EXPENSE");
+        long salary = createCategory("Salary", "INCOME");
+        long gifts = createCategory("Gifts", "BOTH");
+
+        assertRejected(HttpMethod.POST, "/api/records", expenseJson(savings, "\"categoryId\":%d,".formatted(salary)));
+        assertRejected(HttpMethod.PUT, recordPath, "{\"categoryId\":%d}".formatted(salary));
+        assertRejected(HttpMethod.PUT, recordPath, "{\"recordType\":\"INCOME\",\"categoryId\":%d}".formatted(food));
+        assertBalances(995, 1000, 1000);
+
+        call(HttpMethod.PUT, recordPath, "{\"categoryId\":%d}".formatted(gifts));
+        call(HttpMethod.PUT, recordPath, "{\"recordType\":\"INCOME\"}");
+        assertEquals(gifts, saved("categoryId").asLong(), "fits both types");
+    }
+
+    private long createCategory(String name, String type) throws Exception {
+        return call(HttpMethod.POST, "/api/categories", """
+                {"name":"%s","categoryType":"%s","color":"#112233"}""".formatted(name, type)).get("id").asLong();
+    }
+
+    @Test
     void recordsGetTheCurrencyOfTheirAccount() throws Exception {
         long rupees = createAccount("Rupees", "LKR");
 

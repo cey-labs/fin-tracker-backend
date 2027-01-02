@@ -53,6 +53,7 @@ public class AccountService {
 
     @Transactional
     public AccountResponse updateAccount(Long userId, Long accountId, AccountUpdateRequest request) {
+        userService.lockForBalanceChange(userId);
         Account account = findOwnedAccount(userId, accountId);
 
         // Records are in the currency of their account, so it can't change under them
@@ -101,6 +102,7 @@ public class AccountService {
 
     @Transactional
     public void deleteAccount(Long userId, Long accountId) {
+        userService.lockForBalanceChange(userId);
         accountRepository.delete(findOwnedAccount(userId, accountId));
     }
 
