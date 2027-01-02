@@ -240,13 +240,14 @@ public class FinancialRecordService {
         return financialRecordRepository.findById(recordId);
     }
 
-    // Get one page of a user's records, newest first. Filters that are null are ignored.
+    // Get one page of a user's records, newest first. Filters that are null are ignored, and so is a blank search.
     @Transactional(readOnly = true)
     public PageResponse<FinancialRecordResponse> getRecordPage(Long userId, Long accountId, Long categoryId,
                                                                RecordType recordType, LocalDate startDate,
-                                                               LocalDate endDate, int page, int size) {
+                                                               LocalDate endDate, String search, int page, int size) {
+        String searchText = search == null || search.isBlank() ? null : search.strip();
         Page<FinancialRecord> records = financialRecordRepository.findPage(userId, accountId, categoryId, recordType,
-                startDate, endDate, PageRequest.of(page, size, NEWEST_FIRST));
+                startDate, endDate, searchText, PageRequest.of(page, size, NEWEST_FIRST));
         return new PageResponse<>(records.map(this::mapToResponse).getContent(), page, size,
                 records.getTotalElements(), records.getTotalPages());
     }

@@ -88,6 +88,41 @@ class RecordPageAndSummaryTest {
         assertEquals(List.of(january), ids(page("endDate=2026-01-31")));
     }
 
+    @Test
+    void searchFindsTextInNotesAndPayers() throws Exception {
+        long note = described("Weekly SHOPPING trip", null);
+        long payer = described(null, "Shopping Centre");
+        described("Bus ticket", "Driver");
+        described(null, null);
+
+        assertEquals(List.of(payer, note), ids(search("shopping")));
+        assertEquals(List.of(note), ids(search("  trip ")));
+        assertEquals(List.of(), ids(search("nothing like this")));
+        assertEquals(4, search("   ").get("totalItems").asInt(), "A blank search is ignored");
+    }
+
+    @Test
+    void searchTreatsWildcardsAsText() throws Exception {
+        long percent = described("50% off", null);
+        long underscore = described("ref_12", null);
+        described("500 off, ref 12", null);
+
+        assertEquals(List.of(percent), ids(search("50%")));
+        assertEquals(List.of(underscore), ids(search("f_1")));
+    }
+
+    @Test
+    void searchAppliesTogetherWithOtherFilters() throws Exception {
+        long match = described("Lunch", null);
+        call(HttpMethod.POST, "/api/records", """
+                {"accountId":%d,"amount":5,"recordType":"EXPENSE","recordDate":"2026-01-15","note":"Lunch"}"""
+                .formatted(cash));
+
+        JsonNode found = call(HttpMethod.GET, "/api/records/page?search=lunch&accountId=" + savings, "");
+        assertEquals(List.of(match), ids(found));
+        assertEquals(1, found.get("totalItems").asInt());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"page=-1", "size=0", "size=101"})
     void rejectsInvalidPages(String query) throws Exception {
@@ -238,6 +273,23 @@ class RecordPageAndSummaryTest {
         call(HttpMethod.POST, "/api/records", """
                 {"accountId":%d,"toAccountId":%d,"amount":%s,"currency":"USD","recordType":"TRANSFER","recordDate":"%s"}"""
                 .formatted(savings, cash, amount, date));
+    }
+
+    private long described(String note, String payer) throws Exception {
+        return call(HttpMethod.POST, "/api/records", """
+                {"accountId":%d,"amount":5,"recordType":"EXPENSE","recordDate":"2026-01-15","recordTime":"09:00:00",
+                 "note":%s,"payer":%s}""".formatted(savings, quoted(note), quoted(payer))).get("id").asLong();
+    }
+
+    private String quoted(String text) {
+        return text == null ? null : "\"" + text + "\"";
+    }
+
+    private JsonNode search(String text) throws Exception {
+        return objectMapper.readTree(mockMvc.perform(get("/api/records/page").param("search", text)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
     }
 
     private JsonNode page(String query) throws Exception {
