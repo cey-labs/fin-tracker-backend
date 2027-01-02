@@ -2,7 +2,6 @@ package com.ceylabs.fintrackerbackend.controller;
 
 import com.ceylabs.fintrackerbackend.dto.LabelCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.LabelResponse;
-import com.ceylabs.fintrackerbackend.model.Label;
 import com.ceylabs.fintrackerbackend.security.CustomUserDetails;
 import com.ceylabs.fintrackerbackend.service.LabelService;
 import jakarta.validation.Valid;
@@ -13,7 +12,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/labels")
@@ -46,69 +44,35 @@ public class LabelController {
     }
 
     /**
-     * Get a specific label by ID (with ownership verification)
+     * Get a specific label by ID
      */
     @GetMapping("/{id}")
     public ResponseEntity<LabelResponse> getLabelById(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<Label> label = labelService.getLabelById(id);
-
-        if (label.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!label.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        return ResponseEntity.ok(labelService.mapToResponse(label.get()));
+        return ResponseEntity.ok(labelService.getLabelById(userDetails.getId(), id));
     }
 
     /**
-     * Update a label (with ownership verification)
+     * Update a label
      */
     @PutMapping("/{id}")
     public ResponseEntity<LabelResponse> updateLabel(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id,
             @Valid @RequestBody LabelCreateRequest request) {
-        Optional<Label> label = labelService.getLabelById(id);
-
-        if (label.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!label.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        request.setUserId(userDetails.getId());
-        LabelResponse response = labelService.updateLabel(id, request);
+        LabelResponse response = labelService.updateLabel(userDetails.getId(), id, request);
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Delete a label (with ownership verification)
+     * Delete a label
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteLabel(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<Label> label = labelService.getLabelById(id);
-
-        if (label.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!label.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        labelService.deleteLabel(id);
+        labelService.deleteLabel(userDetails.getId(), id);
         return ResponseEntity.noContent().build();
     }
 

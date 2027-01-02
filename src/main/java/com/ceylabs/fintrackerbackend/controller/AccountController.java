@@ -3,7 +3,6 @@ package com.ceylabs.fintrackerbackend.controller;
 import com.ceylabs.fintrackerbackend.dto.AccountCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.AccountResponse;
 import com.ceylabs.fintrackerbackend.dto.AccountUpdateRequest;
-import com.ceylabs.fintrackerbackend.model.Account;
 import com.ceylabs.fintrackerbackend.security.CustomUserDetails;
 import com.ceylabs.fintrackerbackend.service.AccountService;
 import jakarta.validation.Valid;
@@ -14,7 +13,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/accounts")
@@ -46,68 +44,35 @@ public class AccountController {
     }
 
     /**
-     * Get account by ID (with ownership verification)
+     * Get account by ID
      */
     @GetMapping("/{id}")
     public ResponseEntity<AccountResponse> getAccountById(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<Account> account = accountService.getAccountById(id);
-
-        if (account.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!account.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        return ResponseEntity.ok(accountService.mapEntityToResponse(account.get()));
+        return ResponseEntity.ok(accountService.getAccountById(userDetails.getId(), id));
     }
 
     /**
-     * Update account (with ownership verification)
+     * Update account
      */
     @PutMapping("/{id}")
     public ResponseEntity<AccountResponse> updateAccount(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id,
             @Valid @RequestBody AccountUpdateRequest request) {
-        Optional<Account> account = accountService.getAccountById(id);
-
-        if (account.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!account.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        AccountResponse response = accountService.updateAccount(id, request);
+        AccountResponse response = accountService.updateAccount(userDetails.getId(), id, request);
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Delete account (with ownership verification)
+     * Delete account
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAccount(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<Account> account = accountService.getAccountById(id);
-
-        if (account.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership
-        if (!account.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        accountService.deleteAccount(id);
+        accountService.deleteAccount(userDetails.getId(), id);
         return ResponseEntity.noContent().build();
     }
 }

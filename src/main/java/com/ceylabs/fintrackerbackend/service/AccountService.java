@@ -4,6 +4,8 @@ import com.ceylabs.fintrackerbackend.dto.AccountCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.AccountResponse;
 import com.ceylabs.fintrackerbackend.dto.AccountUpdateRequest;
 import com.ceylabs.fintrackerbackend.enums.AccountType;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.Account;
 import com.ceylabs.fintrackerbackend.model.User;
 import com.ceylabs.fintrackerbackend.repository.AccountRepository;
@@ -11,11 +13,11 @@ import com.ceylabs.fintrackerbackend.repository.FinancialRecordRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -49,9 +51,9 @@ public class AccountService {
         return mapEntityToResponse(savedAccount);
     }
 
-    public AccountResponse updateAccount(Long accountId, AccountUpdateRequest request) {
-        Account account = accountRepository.findById(accountId)
-                .orElseThrow(() -> new IllegalStateException("Account not found: " + accountId));
+    @Transactional
+    public AccountResponse updateAccount(Long userId, Long accountId, AccountUpdateRequest request) {
+        Account account = findOwnedAccount(userId, accountId);
 
         // Records are in the currency of their account, so it can't change under them
         if (request.getCurrency() != null && !request.getCurrency().equalsIgnoreCase(account.getCurrency())
@@ -92,12 +94,24 @@ public class AccountService {
         return mapEntityToResponse(updatedAccount);
     }
 
-    public Optional<Account> getAccountById(Long id) {
-        return accountRepository.findById(id);
+    @Transactional(readOnly = true)
+    public AccountResponse getAccountById(Long userId, Long accountId) {
+        return mapEntityToResponse(findOwnedAccount(userId, accountId));
     }
 
-    public void deleteAccount(Long id) {
-        accountRepository.deleteById(id);
+    @Transactional
+    public void deleteAccount(Long userId, Long accountId) {
+        accountRepository.delete(findOwnedAccount(userId, accountId));
+    }
+
+    // Find an account that belongs to the user
+    private Account findOwnedAccount(Long userId, Long accountId) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new ItemNotFoundException("Account not found: " + accountId));
+        if (!account.getUser().getId().equals(userId)) {
+            throw new ItemAccessDeniedException("You do not have access to account " + accountId);
+        }
+        return account;
     }
 
     // Mapper methods

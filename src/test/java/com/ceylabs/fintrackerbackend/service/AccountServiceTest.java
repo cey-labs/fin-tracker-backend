@@ -6,6 +6,8 @@ import com.ceylabs.fintrackerbackend.dto.AccountUpdateRequest;
 import com.ceylabs.fintrackerbackend.enums.AccountType;
 import com.ceylabs.fintrackerbackend.enums.CreditBalanceType;
 import com.ceylabs.fintrackerbackend.enums.OverdraftBalanceType;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.Account;
 import com.ceylabs.fintrackerbackend.model.User;
 import com.ceylabs.fintrackerbackend.repository.AccountRepository;
@@ -261,7 +263,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenReturn(testAccount);
 
         // When
-        AccountResponse result = accountService.updateAccount(1L, updateRequest);
+        AccountResponse result = accountService.updateAccount(1L, 1L, updateRequest);
 
         // Then
         assertThat(testAccount.getName()).isEqualTo("Updated Account Name");
@@ -279,7 +281,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenReturn(testAccount);
 
         // When
-        AccountResponse result = accountService.updateAccount(1L, updateRequest);
+        AccountResponse result = accountService.updateAccount(1L, 1L, updateRequest);
 
         // Then
         assertThat(testAccount.getColor()).isEqualTo("#0000FF");
@@ -297,7 +299,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenReturn(testAccount);
 
         // When
-        AccountResponse result = accountService.updateAccount(1L, updateRequest);
+        AccountResponse result = accountService.updateAccount(1L, 1L, updateRequest);
 
         // Then
         assertThat(testAccount.getCurrency()).isEqualTo("EUR");
@@ -315,7 +317,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenReturn(testAccount);
 
         // When
-        AccountResponse result = accountService.updateAccount(1L, updateRequest);
+        AccountResponse result = accountService.updateAccount(1L, 1L, updateRequest);
 
         // Then
         assertThat(testAccount.getExcludeFromStatistics()).isTrue();
@@ -336,7 +338,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenReturn(testAccount);
 
         // When
-        AccountResponse result = accountService.updateAccount(1L, updateRequest);
+        AccountResponse result = accountService.updateAccount(1L, 1L, updateRequest);
 
         // Then
         assertThat(testAccount.getCreditCardLimit()).isEqualByComparingTo(BigDecimal.valueOf(15000.00));
@@ -359,7 +361,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenReturn(testAccount);
 
         // When
-        AccountResponse result = accountService.updateAccount(1L, updateRequest);
+        AccountResponse result = accountService.updateAccount(1L, 1L, updateRequest);
 
         // Then
         assertThat(testAccount.getOverdraftLimit()).isEqualByComparingTo(BigDecimal.valueOf(8000.00));
@@ -379,7 +381,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenReturn(testAccount);
 
         // When
-        AccountResponse result = accountService.updateAccount(1L, updateRequest);
+        AccountResponse result = accountService.updateAccount(1L, 1L, updateRequest);
 
         // Then
         assertThat(testAccount.getAccountType()).isEqualTo(AccountType.CREDIT_ACCOUNT);
@@ -394,8 +396,8 @@ class AccountServiceTest {
         when(accountRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> accountService.updateAccount(999L, updateRequest))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> accountService.updateAccount(1L, 999L, updateRequest))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Account not found: 999");
 
         verify(accountRepository, times(1)).findById(999L);
@@ -413,7 +415,7 @@ class AccountServiceTest {
         when(accountRepository.save(any(Account.class))).thenReturn(testAccount);
 
         // When
-        AccountResponse result = accountService.updateAccount(1L, updateRequest);
+        AccountResponse result = accountService.updateAccount(1L, 1L, updateRequest);
 
         // Then
         assertThat(testAccount.getName()).isEqualTo(originalName);
@@ -431,26 +433,22 @@ class AccountServiceTest {
         when(accountRepository.findById(1L)).thenReturn(Optional.of(testAccount));
 
         // When
-        Optional<Account> result = accountService.getAccountById(1L);
+        AccountResponse result = accountService.getAccountById(1L, 1L);
 
         // Then
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(1L);
-        assertThat(result.get().getName()).isEqualTo("Checking Account");
+        assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getName()).isEqualTo("Checking Account");
         verify(accountRepository, times(1)).findById(1L);
     }
 
     @Test
-    @DisplayName("getAccountById - Should return empty optional when account does not exist")
-    void getAccountById_WhenAccountDoesNotExist_ShouldReturnEmpty() {
+    @DisplayName("getAccountById - Should throw exception when account does not exist")
+    void getAccountById_WhenAccountDoesNotExist_ShouldThrowException() {
         // Given
         when(accountRepository.findById(999L)).thenReturn(Optional.empty());
 
-        // When
-        Optional<Account> result = accountService.getAccountById(999L);
-
-        // Then
-        assertThat(result).isEmpty();
+        // When & Then
+        assertThatThrownBy(() -> accountService.getAccountById(1L, 999L)).isInstanceOf(ItemNotFoundException.class);
         verify(accountRepository, times(1)).findById(999L);
     }
 
@@ -460,13 +458,13 @@ class AccountServiceTest {
     @DisplayName("deleteAccount - Should delete account successfully")
     void deleteAccount_ShouldDeleteAccount() {
         // Given
-        doNothing().when(accountRepository).deleteById(1L);
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(testAccount));
 
         // When
-        accountService.deleteAccount(1L);
+        accountService.deleteAccount(1L, 1L);
 
         // Then
-        verify(accountRepository, times(1)).deleteById(1L);
+        verify(accountRepository, times(1)).delete(testAccount);
     }
 
     // ==================== mapEntityToResponse() Tests ====================
@@ -525,5 +523,20 @@ class AccountServiceTest {
         assertThat(result.getOverdraftLimit()).isEqualByComparingTo(BigDecimal.valueOf(5000.00));
         assertThat(result.getOverdraftDueDayOfMonth()).isEqualTo(20);
         assertThat(result.getOverdraftBalanceType()).isEqualTo(OverdraftBalanceType.ACTUAL_BALANCE);
+    }
+
+    // ==================== Ownership Tests ====================
+
+    @Test
+    @DisplayName("Should refuse account methods to a user who does not own the account")
+    void accountOfAnotherUser_ShouldBeRefused() {
+        when(accountRepository.findById(1L)).thenReturn(Optional.of(testAccount));
+
+        assertThatThrownBy(() -> accountService.getAccountById(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> accountService.updateAccount(2L, 1L, updateRequest)).isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> accountService.deleteAccount(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+
+        verify(accountRepository, never()).save(any(Account.class));
+        verify(accountRepository, never()).delete(any(Account.class));
     }
 }

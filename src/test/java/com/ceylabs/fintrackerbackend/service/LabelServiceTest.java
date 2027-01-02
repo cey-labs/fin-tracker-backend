@@ -2,6 +2,8 @@ package com.ceylabs.fintrackerbackend.service;
 
 import com.ceylabs.fintrackerbackend.dto.LabelCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.LabelResponse;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.Label;
 import com.ceylabs.fintrackerbackend.model.User;
 import com.ceylabs.fintrackerbackend.repository.LabelRepository;
@@ -125,7 +127,7 @@ class LabelServiceTest {
         when(labelRepository.save(any(Label.class))).thenReturn(testLabel);
 
         // When
-        LabelResponse result = labelService.updateLabel(1L, createRequest);
+        LabelResponse result = labelService.updateLabel(1L, 1L, createRequest);
 
         // Then
         assertThat(testLabel.getName()).isEqualTo("Updated Work");
@@ -140,8 +142,8 @@ class LabelServiceTest {
         when(labelRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> labelService.updateLabel(999L, createRequest))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> labelService.updateLabel(1L, 999L, createRequest))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Label with ID 999 does not exist");
 
         verify(labelRepository, times(1)).findById(999L);
@@ -152,14 +154,12 @@ class LabelServiceTest {
     @DisplayName("updateLabel - Should throw exception when label belongs to different user")
     void updateLabel_WhenLabelBelongsToDifferentUser_ShouldThrowException() {
         // Given
-        createRequest.setUserId(2L); // Different user
-
         when(labelRepository.findById(1L)).thenReturn(Optional.of(testLabel));
 
         // When & Then
-        assertThatThrownBy(() -> labelService.updateLabel(1L, createRequest))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Label does not belong to the specified user");
+        assertThatThrownBy(() -> labelService.updateLabel(2L, 1L, createRequest))
+                .isInstanceOf(ItemAccessDeniedException.class)
+                .hasMessageContaining("You do not have access to label 1");
 
         verify(labelRepository, times(1)).findById(1L);
         verify(labelRepository, never()).save(any(Label.class));
@@ -179,7 +179,7 @@ class LabelServiceTest {
         when(labelRepository.findByNameAndUserId("Personal", 1L)).thenReturn(Optional.of(anotherLabel));
 
         // When & Then
-        assertThatThrownBy(() -> labelService.updateLabel(1L, createRequest))
+        assertThatThrownBy(() -> labelService.updateLabel(1L, 1L, createRequest))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Label with name 'Personal' already exists for this user");
 
@@ -198,7 +198,7 @@ class LabelServiceTest {
         when(labelRepository.save(any(Label.class))).thenReturn(testLabel);
 
         // When
-        LabelResponse result = labelService.updateLabel(1L, createRequest);
+        LabelResponse result = labelService.updateLabel(1L, 1L, createRequest);
 
         // Then
         assertThat(result).isNotNull();
@@ -216,7 +216,7 @@ class LabelServiceTest {
         when(labelRepository.save(any(Label.class))).thenReturn(testLabel);
 
         // When
-        labelService.updateLabel(1L, createRequest);
+        labelService.updateLabel(1L, 1L, createRequest);
 
         // Then
         assertThat(testLabel.getColor()).isEqualTo("#00FF00");
@@ -233,7 +233,7 @@ class LabelServiceTest {
         doNothing().when(labelRepository).delete(testLabel);
 
         // When
-        labelService.deleteLabel(1L);
+        labelService.deleteLabel(1L, 1L);
 
         // Then
         verify(labelRepository, times(1)).findById(1L);
@@ -247,8 +247,8 @@ class LabelServiceTest {
         when(labelRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> labelService.deleteLabel(999L))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> labelService.deleteLabel(1L, 999L))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Label with ID 999 does not exist");
 
         verify(labelRepository, times(1)).findById(999L);
@@ -264,26 +264,22 @@ class LabelServiceTest {
         when(labelRepository.findById(1L)).thenReturn(Optional.of(testLabel));
 
         // When
-        Optional<Label> result = labelService.getLabelById(1L);
+        LabelResponse result = labelService.getLabelById(1L, 1L);
 
         // Then
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(1L);
-        assertThat(result.get().getName()).isEqualTo("Work");
+        assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getName()).isEqualTo("Work");
         verify(labelRepository, times(1)).findById(1L);
     }
 
     @Test
-    @DisplayName("getLabelById - Should return empty optional when label does not exist")
-    void getLabelById_WhenLabelDoesNotExist_ShouldReturnEmpty() {
+    @DisplayName("getLabelById - Should throw exception when label does not exist")
+    void getLabelById_WhenLabelDoesNotExist_ShouldThrowException() {
         // Given
         when(labelRepository.findById(999L)).thenReturn(Optional.empty());
 
-        // When
-        Optional<Label> result = labelService.getLabelById(999L);
-
-        // Then
-        assertThat(result).isEmpty();
+        // When & Then
+        assertThatThrownBy(() -> labelService.getLabelById(1L, 999L)).isInstanceOf(ItemNotFoundException.class);
         verify(labelRepository, times(1)).findById(999L);
     }
 
@@ -468,5 +464,19 @@ class LabelServiceTest {
         assertThat(result.getName()).isEqualTo(testLabel.getName());
         assertThat(result.getColor()).isEqualTo(testLabel.getColor());
         assertThat(result.getCreatedDate()).isEqualTo(testLabel.getCreatedDate());
+    }
+
+    // ==================== Ownership Tests ====================
+
+    @Test
+    @DisplayName("Should refuse label methods to a user who does not own the label")
+    void labelOfAnotherUser_ShouldBeRefused() {
+        when(labelRepository.findById(1L)).thenReturn(Optional.of(testLabel));
+
+        assertThatThrownBy(() -> labelService.getLabelById(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> labelService.deleteLabel(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+
+        verify(labelRepository, never()).save(any(Label.class));
+        verify(labelRepository, never()).delete(any(Label.class));
     }
 }

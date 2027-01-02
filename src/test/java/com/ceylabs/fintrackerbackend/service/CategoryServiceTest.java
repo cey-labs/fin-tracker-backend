@@ -3,6 +3,8 @@ package com.ceylabs.fintrackerbackend.service;
 import com.ceylabs.fintrackerbackend.dto.CategoryCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.CategoryResponse;
 import com.ceylabs.fintrackerbackend.enums.CategoryType;
+import com.ceylabs.fintrackerbackend.exception.ItemAccessDeniedException;
+import com.ceylabs.fintrackerbackend.exception.ItemNotFoundException;
 import com.ceylabs.fintrackerbackend.model.Category;
 import com.ceylabs.fintrackerbackend.model.User;
 import com.ceylabs.fintrackerbackend.repository.CategoryRepository;
@@ -161,7 +163,7 @@ class CategoryServiceTest {
         when(categoryRepository.save(any(Category.class))).thenReturn(testCategory);
 
         // When
-        CategoryResponse result = categoryService.updateCategory(1L, createRequest);
+        CategoryResponse result = categoryService.updateCategory(1L, 1L, createRequest);
 
         // Then
         assertThat(testCategory.getName()).isEqualTo("Updated Groceries");
@@ -176,8 +178,8 @@ class CategoryServiceTest {
         when(categoryRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> categoryService.updateCategory(999L, createRequest))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> categoryService.updateCategory(1L, 999L, createRequest))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Category with ID 999 does not exist");
 
         verify(categoryRepository, times(1)).findById(999L);
@@ -191,7 +193,7 @@ class CategoryServiceTest {
         when(categoryRepository.findById(100L)).thenReturn(Optional.of(systemCategory));
 
         // When & Then
-        assertThatThrownBy(() -> categoryService.updateCategory(100L, createRequest))
+        assertThatThrownBy(() -> categoryService.updateCategory(1L, 100L, createRequest))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Cannot update system default categories");
 
@@ -203,14 +205,12 @@ class CategoryServiceTest {
     @DisplayName("updateCategory - Should throw exception when category belongs to different user")
     void updateCategory_WhenCategoryBelongsToDifferentUser_ShouldThrowException() {
         // Given
-        createRequest.setUserId(2L); // Different user
-
         when(categoryRepository.findById(1L)).thenReturn(Optional.of(testCategory));
 
         // When & Then
-        assertThatThrownBy(() -> categoryService.updateCategory(1L, createRequest))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Category does not belong to the specified user");
+        assertThatThrownBy(() -> categoryService.updateCategory(2L, 1L, createRequest))
+                .isInstanceOf(ItemAccessDeniedException.class)
+                .hasMessageContaining("You do not have access to category 1");
 
         verify(categoryRepository, times(1)).findById(1L);
         verify(categoryRepository, never()).save(any(Category.class));
@@ -230,7 +230,7 @@ class CategoryServiceTest {
         when(categoryRepository.findByNameAndUserId("Entertainment", 1L)).thenReturn(Optional.of(anotherCategory));
 
         // When & Then
-        assertThatThrownBy(() -> categoryService.updateCategory(1L, createRequest))
+        assertThatThrownBy(() -> categoryService.updateCategory(1L, 1L, createRequest))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Category with name 'Entertainment' already exists for this user");
 
@@ -249,7 +249,7 @@ class CategoryServiceTest {
         when(categoryRepository.save(any(Category.class))).thenReturn(testCategory);
 
         // When
-        CategoryResponse result = categoryService.updateCategory(1L, createRequest);
+        CategoryResponse result = categoryService.updateCategory(1L, 1L, createRequest);
 
         // Then
         assertThat(result).isNotNull();
@@ -266,7 +266,7 @@ class CategoryServiceTest {
         doNothing().when(categoryRepository).delete(testCategory);
 
         // When
-        categoryService.deleteCategory(1L);
+        categoryService.deleteCategory(1L, 1L);
 
         // Then
         verify(categoryRepository, times(1)).findById(1L);
@@ -280,8 +280,8 @@ class CategoryServiceTest {
         when(categoryRepository.findById(999L)).thenReturn(Optional.empty());
 
         // When & Then
-        assertThatThrownBy(() -> categoryService.deleteCategory(999L))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> categoryService.deleteCategory(1L, 999L))
+                .isInstanceOf(ItemNotFoundException.class)
                 .hasMessageContaining("Category with ID 999 does not exist");
 
         verify(categoryRepository, times(1)).findById(999L);
@@ -295,7 +295,7 @@ class CategoryServiceTest {
         when(categoryRepository.findById(100L)).thenReturn(Optional.of(systemCategory));
 
         // When & Then
-        assertThatThrownBy(() -> categoryService.deleteCategory(100L))
+        assertThatThrownBy(() -> categoryService.deleteCategory(1L, 100L))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Cannot delete system default categories");
 
@@ -312,26 +312,22 @@ class CategoryServiceTest {
         when(categoryRepository.findById(1L)).thenReturn(Optional.of(testCategory));
 
         // When
-        Optional<Category> result = categoryService.getCategoryById(1L);
+        CategoryResponse result = categoryService.getCategoryById(1L, 1L);
 
         // Then
-        assertThat(result).isPresent();
-        assertThat(result.get().getId()).isEqualTo(1L);
-        assertThat(result.get().getName()).isEqualTo("Groceries");
+        assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getName()).isEqualTo("Groceries");
         verify(categoryRepository, times(1)).findById(1L);
     }
 
     @Test
-    @DisplayName("getCategoryById - Should return empty optional when category does not exist")
-    void getCategoryById_WhenCategoryDoesNotExist_ShouldReturnEmpty() {
+    @DisplayName("getCategoryById - Should throw exception when category does not exist")
+    void getCategoryById_WhenCategoryDoesNotExist_ShouldThrowException() {
         // Given
         when(categoryRepository.findById(999L)).thenReturn(Optional.empty());
 
-        // When
-        Optional<Category> result = categoryService.getCategoryById(999L);
-
-        // Then
-        assertThat(result).isEmpty();
+        // When & Then
+        assertThatThrownBy(() -> categoryService.getCategoryById(1L, 999L)).isInstanceOf(ItemNotFoundException.class);
         verify(categoryRepository, times(1)).findById(999L);
     }
 
@@ -508,5 +504,34 @@ class CategoryServiceTest {
         assertThat(result).isNotNull();
         assertThat(result.getIsSystemDefault()).isTrue();
         assertThat(result.getName()).isEqualTo("Food");
+    }
+
+    // ==================== Ownership Tests ====================
+
+    @Test
+    @DisplayName("Should refuse category methods to a user who does not own the category")
+    void categoryOfAnotherUser_ShouldBeRefused() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(testCategory));
+
+        assertThatThrownBy(() -> categoryService.getCategoryById(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> categoryService.deleteCategory(2L, 1L)).isInstanceOf(ItemAccessDeniedException.class);
+
+        verify(categoryRepository, never()).save(any(Category.class));
+        verify(categoryRepository, never()).delete(any(Category.class));
+    }
+
+    @Test
+    @DisplayName("Should let everyone read a shared system category but not change it")
+    void systemCategory_ShouldBeReadOnly() {
+        systemCategory.setUser(null);
+        when(categoryRepository.findById(100L)).thenReturn(Optional.of(systemCategory));
+
+        assertThat(categoryService.getCategoryById(2L, 100L).getId()).isEqualTo(100L);
+        assertThatThrownBy(() -> categoryService.updateCategory(2L, 100L, createRequest))
+                .isInstanceOf(ItemAccessDeniedException.class);
+        assertThatThrownBy(() -> categoryService.deleteCategory(2L, 100L))
+                .isInstanceOf(ItemAccessDeniedException.class);
+        verify(categoryRepository, never()).save(any(Category.class));
+        verify(categoryRepository, never()).delete(any(Category.class));
     }
 }

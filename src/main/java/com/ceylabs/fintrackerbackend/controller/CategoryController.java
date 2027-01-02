@@ -3,7 +3,6 @@ package com.ceylabs.fintrackerbackend.controller;
 import com.ceylabs.fintrackerbackend.dto.CategoryCreateRequest;
 import com.ceylabs.fintrackerbackend.dto.CategoryResponse;
 import com.ceylabs.fintrackerbackend.enums.CategoryType;
-import com.ceylabs.fintrackerbackend.model.Category;
 import com.ceylabs.fintrackerbackend.security.CustomUserDetails;
 import com.ceylabs.fintrackerbackend.service.CategoryService;
 import jakarta.validation.Valid;
@@ -14,7 +13,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/categories")
@@ -47,29 +45,17 @@ public class CategoryController {
     }
 
     /**
-     * Get a specific category by ID (with ownership verification)
+     * Get a specific category by ID
      */
     @GetMapping("/{id}")
     public ResponseEntity<CategoryResponse> getCategoryById(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<Category> category = categoryService.getCategoryById(id);
-
-        if (category.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership: category must be system default (user is null) or belong to authenticated user
-        if (category.get().getUser() != null &&
-            !category.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        return ResponseEntity.ok(categoryService.mapToResponse(category.get()));
+        return ResponseEntity.ok(categoryService.getCategoryById(userDetails.getId(), id));
     }
 
     /**
-     * Update a category (with ownership verification)
+     * Update a category
      * Users can only update their own categories, not system defaults
      */
     @PutMapping("/{id}")
@@ -77,44 +63,19 @@ public class CategoryController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id,
             @Valid @RequestBody CategoryCreateRequest request) {
-        Optional<Category> category = categoryService.getCategoryById(id);
-
-        if (category.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership: can only update user's own categories (not system defaults)
-        if (category.get().getUser() == null ||
-            !category.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        request.setUserId(userDetails.getId());
-        CategoryResponse response = categoryService.updateCategory(id, request);
+        CategoryResponse response = categoryService.updateCategory(userDetails.getId(), id, request);
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Delete a category (with ownership verification)
+     * Delete a category
      * Users can only delete their own categories, not system defaults
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCategory(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @PathVariable Long id) {
-        Optional<Category> category = categoryService.getCategoryById(id);
-
-        if (category.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        // Verify ownership: can only delete user's own categories (not system defaults)
-        if (category.get().getUser() == null ||
-            !category.get().getUser().getId().equals(userDetails.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        categoryService.deleteCategory(id);
+        categoryService.deleteCategory(userDetails.getId(), id);
         return ResponseEntity.noContent().build();
     }
 
